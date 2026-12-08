@@ -294,7 +294,7 @@ begin
   if tg_op = 'DELETE' then target_test := old.test_id; else target_test := new.test_id; end if;
   if exists (select 1 from public.tests where id = target_test and status = 'published')
     or exists (select 1 from public.attempts where test_id = target_test) then
-    raise exception 'Tests with attempts cannot have their question list changed';
+    raise exception 'Unpublish the test first; tests with attempts cannot have their question list changed';
   end if;
   if tg_op = 'DELETE' then return old; end if;
   select s.course_id into question_course
@@ -337,7 +337,7 @@ begin
   if tg_op <> 'INSERT' and (
     exists (select 1 from public.questions where id = old.question_id and status = 'published')
     or exists (select 1 from public.test_questions tq join public.tests t on t.id = tq.test_id where tq.question_id = old.question_id and (t.status = 'published' or exists (select 1 from public.attempts a where a.test_id = t.id)))
-  ) then raise exception 'Questions used by published tests or existing attempts cannot have their answer key changed'; end if;
+  ) then raise exception 'Unpublish the question first; published-test questions and questions with attempts are immutable'; end if;
   if tg_op <> 'DELETE' and (
     exists (select 1 from public.questions where id = new.question_id and status = 'published')
     or exists (select 1 from public.test_questions tq join public.tests t on t.id = tq.test_id where tq.question_id = new.question_id and (t.status = 'published' or exists (select 1 from public.attempts a where a.test_id = t.id)))
@@ -357,7 +357,7 @@ begin
   if tg_op <> 'INSERT' and (
     exists (select 1 from public.questions where id = old.question_id and status = 'published')
     or exists (select 1 from public.test_questions tq join public.tests t on t.id = tq.test_id where tq.question_id = old.question_id and (t.status = 'published' or exists (select 1 from public.attempts a where a.test_id = t.id)))
-  ) then raise exception 'Questions used by published tests or existing attempts cannot have their options changed'; end if;
+  ) then raise exception 'Unpublish the question first; published-test questions and questions with attempts are immutable'; end if;
   if tg_op <> 'DELETE' and (
     exists (select 1 from public.questions where id = new.question_id and status = 'published')
     or exists (select 1 from public.test_questions tq join public.tests t on t.id = tq.test_id where tq.question_id = new.question_id and (t.status = 'published' or exists (select 1 from public.attempts a where a.test_id = t.id)))
@@ -375,7 +375,7 @@ set search_path = public, pg_temp
 as $$
 begin
   if tg_op <> 'INSERT' and (exists (select 1 from public.tests where id = old.test_id and status = 'published') or exists (select 1 from public.attempts where test_id = old.test_id))
-    then raise exception 'Tests with attempts cannot have their sections changed'; end if;
+    then raise exception 'Unpublish the test first; tests with attempts cannot have their sections changed'; end if;
   if tg_op <> 'DELETE' and (exists (select 1 from public.tests where id = new.test_id and status = 'published') or exists (select 1 from public.attempts where test_id = new.test_id))
     then raise exception 'Tests with attempts cannot have their sections changed'; end if;
   if tg_op = 'DELETE' then return old; end if;
