@@ -76,4 +76,4 @@ See [docs/architecture.md](docs/architecture.md), [docs/free-tier-limits.md](doc
 5. Test engine, grading and results
 6. Admin analytics, security hardening and deployment
 
-A feature is not considered complete until its relevant automated tests pass. The current implementation covers the foundation, authentication, role-aware course catalog, local demo fixtures and the student test-taking flow. Teacher content authoring, bulk import, test authoring UI, admin analytics and production deployment remain in progress.
+A feature is not considered complete until its relevant automated tests pass. The current implementation covers the foundation, authentication, role-aware course catalog, student course content, teacher content authoring, manual question creation, test building, the student test-taking flow and admin metrics/audit activity. CSV/XLSX import, richer question editing, browser end-to-end testing, concurrent load testing and production deployment remain in progress.
