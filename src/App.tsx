@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { BookOpen, BrainCircuit, CalendarDays, ChartNoAxesCombined, GraduationCap, LogOut, ShieldCheck } from 'lucide-react'
 import { supabase } from './lib/supabase'
+import CourseWorkspace from './features/courses/CourseWorkspace'
 
 type Profile = { id: string; full_name: string; role: 'student' | 'teacher' | 'admin'; is_active: boolean }
 type AuthMode = 'login' | 'signup' | 'reset' | 'new-password'
@@ -94,11 +95,12 @@ export default function App() {
 
   if (!authReady || profileLoading) return <main className="auth-shell"><div className="auth-card"><span className="brand-mark"><GraduationCap size={22}/></span><p>Loading your MathMantra workspace…</p></div></main>
 
-  if (session && profile?.is_active) return <main className="page-shell">
+  if (session && profile?.is_active && supabase) return <main className="page-shell">
     <header className="topbar"><a className="brand" href="/" aria-label="MathMantra home"><span className="brand-mark"><GraduationCap size={21}/></span>MathMantra</a><div className="user-menu"><span>{profile.full_name || session.user.email} · {profile.role}</span><button className="secondary-button" onClick={signOut} disabled={busy}><LogOut size={15}/>Sign out</button></div></header>
     <section className="hero"><div className="eyebrow">{profile.role.toUpperCase()} WORKSPACE</div><h1>Welcome back,<br/><span>{profile.full_name || 'learner'}.</span></h1><p className="hero-copy">Your account is connected. The course catalogue and role-specific tools are being added in the next delivery phase.</p><div className="status-line"><span className="status-dot"/>Signed in as {session.user.email}</div></section>
     {error && <p className="form-error" role="alert">{error}</p>}
     <section className="module-section"><div className="section-heading"><div><div className="eyebrow">WORKSPACE MODULES</div><h2>Your learning journey, in one place</h2></div></div><div className="module-grid">{modules.map(({icon: Icon,title,detail})=><article className="module-card" key={title}><span className="module-icon"><Icon size={21}/></span><h3>{title}</h3><p>{detail}</p><span className="module-state">Not enabled yet</span></article>)}</div></section>
+    <CourseWorkspace client={supabase} userId={session.user.id} role={profile.role}/>
   </main>
 
   if (session && !profile?.is_active) return <main className="auth-shell"><section className="auth-card"><span className="brand-mark"><ShieldCheck size={22}/></span><h1>Account unavailable</h1><p className="auth-description">Your profile is missing or inactive. Contact the platform administrator.</p>{error && <p className="form-error" role="alert">{error}</p>}<button className="primary-button" onClick={signOut} disabled={busy}>Sign out</button></section></main>
