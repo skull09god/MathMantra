@@ -199,7 +199,7 @@ begin
 
   return jsonb_build_object('attempt_id', v_attempt.id, 'status', v_status, 'score_centi', v_score, 'correct', v_correct, 'wrong', v_wrong, 'skipped', v_skipped, 'submitted_at', v_submitted_at);
 end;
-$;
+$$;
 
 create or replace function public.get_attempt_review(p_attempt_id uuid)
 returns jsonb
