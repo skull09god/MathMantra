@@ -232,9 +232,13 @@ async function main() {
 
   const specs = topics.flatMap(topic => Array.from({ length: 25 }, (_, index) => ({ topic, index, question: buildQuestion(topic, index) })))
   const hashes = specs.map(item => item.question.content_hash)
-  const { data: existingQuestions, error: existingError } = await db.from('questions').select('id,content_hash,status').in('content_hash', hashes)
-  if (existingError) throw existingError
-  const questionMap = new Map((existingQuestions ?? []).map(row => [row.content_hash, row.id]))
+  const existingQuestions = []
+  for (let offset = 0; offset < hashes.length; offset += 40) {
+    const { data, error } = await db.from('questions').select('id,content_hash,status').in('content_hash', hashes.slice(offset, offset + 40))
+    if (error) throw error
+    existingQuestions.push(...(data ?? []))
+  }
+  const questionMap = new Map(existingQuestions.map(row => [row.content_hash, row.id]))
   const missing = specs.filter(item => !questionMap.has(item.question.content_hash))
   if (missing.length) {
     const questionRows = missing.map(item => ({
@@ -262,8 +266,11 @@ async function main() {
     if (optionsError) throw optionsError
     const { error: keysError } = await db.from('question_keys').insert(keyRows)
     if (keysError) throw keysError
-    const { error: publishQuestionsError } = await db.from('questions').update({ status: 'published' }).in('id', [...insertedMap.values()])
-    if (publishQuestionsError) throw publishQuestionsError
+    const insertedIds = [...insertedMap.values()]
+    for (let offset = 0; offset < insertedIds.length; offset += 40) {
+      const { error: publishQuestionsError } = await db.from('questions').update({ status: 'published' }).in('id', insertedIds.slice(offset, offset + 40))
+      if (publishQuestionsError) throw publishQuestionsError
+    }
   }
 
   for (const row of existingQuestions ?? []) {
