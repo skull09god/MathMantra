@@ -66,3 +66,14 @@ GitHub Actions runs frontend checks, dependency audit (fails on high/critical ad
 Cloudflare Pages and Supabase Free are suitable for development and a constrained demo. They do not guarantee a production service for 200–500 simultaneous exam takers. Supabase Free has shared compute, database/storage/egress quotas, a 200 peak concurrent Realtime connection limit, inactivity pausing and no automatic backups. The test engine uses ordinary authenticated RPC/HTTP requests rather than Realtime for answer saving, but 500 concurrent exam capacity still requires load testing and may exceed free-tier resources.
 
 See [docs/architecture.md](docs/architecture.md), [docs/free-tier-limits.md](docs/free-tier-limits.md), [docs/security-test-matrix.md](docs/security-test-matrix.md) and [docs/phase-status.md](docs/phase-status.md).
+
+## Delivery phases
+
+1. Foundation and CI
+2. Authentication, roles and course catalog
+3. Videos, live sessions and private notes
+4. Question bank and bulk import
+5. Test engine, grading and results
+6. Admin analytics, security hardening and deployment
+
+A feature is not considered complete until its relevant automated tests pass. The current implementation covers the foundation, authentication, role-aware course catalog, local demo fixtures and the student test-taking flow. Teacher content authoring, bulk import, test authoring UI, admin analytics and production deployment remain in progress.
