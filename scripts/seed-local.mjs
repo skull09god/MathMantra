@@ -196,7 +196,7 @@ async function ensureTest({ courseId, teacherId, title, type, duration, sections
 }
 
 async function main() {
-  const [student, teacher, admin] = await Promise.all([
+  const [student, teacher] = await Promise.all([
     ensureUser('student@mathmantra.local', 'Demo Student', 'student'),
     ensureUser('teacher@mathmantra.local', 'Demo Teacher', 'teacher'),
     ensureUser('admin@mathmantra.local', 'Demo Admin', 'admin'),
