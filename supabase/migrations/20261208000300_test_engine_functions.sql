@@ -163,6 +163,7 @@ declare
   v_wrong integer;
   v_skipped integer;
   v_status public.attempt_status;
+  v_submitted_at timestamptz;
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
   select * into v_attempt from public.attempts
@@ -190,14 +191,15 @@ begin
   where tq.test_id = v_attempt.test_id;
 
   v_status := case when clock_timestamp() > v_attempt.expires_at + interval '5 seconds' then 'expired'::public.attempt_status else 'submitted'::public.attempt_status end;
+  v_submitted_at := clock_timestamp();
   update public.attempts set
-    status = v_status, submitted_at = clock_timestamp(),
+    status = v_status, submitted_at = v_submitted_at,
     score_centi = v_score, correct = v_correct, wrong = v_wrong, skipped = v_skipped
   where id = v_attempt.id;
 
-  return jsonb_build_object('attempt_id', v_attempt.id, 'status', v_status, 'score_centi', v_score, 'correct', v_correct, 'wrong', v_wrong, 'skipped', v_skipped, 'submitted_at', clock_timestamp());
+  return jsonb_build_object('attempt_id', v_attempt.id, 'status', v_status, 'score_centi', v_score, 'correct', v_correct, 'wrong', v_wrong, 'skipped', v_skipped, 'submitted_at', v_submitted_at);
 end;
-$$;
+$;
 
 create or replace function public.get_attempt_review(p_attempt_id uuid)
 returns jsonb
