@@ -207,8 +207,9 @@ language plpgsql
 security definer
 set search_path = public, auth, pg_temp
 as $$
-declare v_attempt public.attempts;
-declare v_questions jsonb;
+declare
+  v_attempt public.attempts;
+  v_questions jsonb;
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
   select * into v_attempt from public.attempts
@@ -243,11 +244,12 @@ language plpgsql
 security definer
 set search_path = public, auth, pg_temp
 as $$
-declare v_test_id uuid;
-declare v_user_id uuid;
-declare v_status public.attempt_status;
-declare v_rank bigint;
-declare v_total bigint;
+declare
+  v_test_id uuid;
+  v_user_id uuid;
+  v_status public.attempt_status;
+  v_rank bigint;
+  v_total bigint;
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
   select test_id, user_id, status into v_test_id, v_user_id, v_status
