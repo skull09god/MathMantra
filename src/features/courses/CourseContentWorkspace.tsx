@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import AssessmentManager from '../tests/AssessmentManager'
 
 type Role = 'student' | 'teacher' | 'admin'
 type Course = { id: string; title: string; description: string; created_by: string }
@@ -283,6 +284,8 @@ export default function CourseContentWorkspace({ client, course, role, userId, o
         </>}
       </main>
     </div>}
+
+    {canManage && <AssessmentManager client={client} courseId={course.id} topics={topics} userId={userId}/>}
 
     <div className="content-list-section announcement-section"><h3>Course announcements</h3>
       {canManage && <form className="course-create-form" onSubmit={createAnnouncement}><label>Title<input value={announcementTitle} onChange={e=>setAnnouncementTitle(e.target.value)} required maxLength={160}/></label><label>Message<textarea value={announcementBody} onChange={e=>setAnnouncementBody(e.target.value)} rows={3} required maxLength={5000}/></label><button className="primary-button compact-button" disabled={busy || !announcementTitle.trim() || !announcementBody.trim()}>Publish announcement</button></form>}
