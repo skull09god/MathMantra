@@ -15,6 +15,8 @@ export default function AssessmentManager({ client, courseId, topics, userId }: 
   const [optionTexts, setOptionTexts] = useState(['', '', '', ''])
   const [correctLabel, setCorrectLabel] = useState('A')
   const [explanation, setExplanation] = useState('')
+  const [csvText, setCsvText] = useState('')
+  const [csvPreview, setCsvPreview] = useState<Array<{stem:string; options:string[]; correct:string; explanation:string; difficulty:string; marks:number; negative:number}>>([])
   const [difficulty, setDifficulty] = useState('easy')
   const [marks, setMarks] = useState('1')
   const [negative, setNegative] = useState('0.25')
@@ -109,6 +111,80 @@ export default function AssessmentManager({ client, courseId, topics, userId }: 
     setBusy(false)
   }
 
+  function parseCsv(text: string): string[][] {
+    const rows: string[][] = []
+    let row: string[] = [], cell = '', quoted = false
+    for (let i = 0; i < text.length; i++) {
+      const char = text[i]
+      if (char === '"') {
+        if (quoted && text[i + 1] === '"') { cell += '"'; i++ }
+        else quoted = !quoted
+      } else if (char === ',' && !quoted) { row.push(cell.trim()); cell = '' }
+      else if ((char === '\n' || char === '\r') && !quoted) {
+        if (char === '\r' && text[i + 1] === '\n') i++
+        row.push(cell.trim()); cell = ''
+        if (row.some(value => value !== '')) rows.push(row)
+        row = []
+      } else cell += char
+    }
+    if (quoted) throw new Error('CSV contains an unclosed quoted field.')
+    row.push(cell.trim())
+    if (row.some(value => value !== '')) rows.push(row)
+    return rows
+  }
+
+  function previewCsv() {
+    setError(''); setNotice('')
+    try {
+      const rows = parseCsv(csvText)
+      if (rows.length < 2) throw new Error('Paste a header row and at least one question.')
+      const headers = rows[0].map(value => value.toLowerCase().replace(/\s+/g, '_'))
+      const required = ['question','option_a','option_b','option_c','option_d','correct_answer']
+      const missing = required.filter(name => !headers.includes(name))
+      if (missing.length) throw new Error('Missing CSV columns: ' + missing.join(', '))
+      if (rows.length - 1 > 500) throw new Error('Import is limited to 500 questions per batch.')
+      const at = (row:string[], key:string, fallback='') => { const index=headers.indexOf(key); return index < 0 ? fallback : (row[index] ?? fallback).trim() }
+      const parsed = rows.slice(1).map((row,index) => {
+        const options = ['a','b','c','d'].map(letter=>at(row,'option_'+letter))
+        const correct = at(row,'correct_answer').toUpperCase()
+        const difficulty = (at(row,'difficulty','easy') || 'easy').toLowerCase()
+        const marks = Number(at(row,'marks','1') || 1), negative = Number(at(row,'negative_marks','0') || 0)
+        if (!at(row,'question')) throw new Error('Row '+(index+2)+': question is empty.')
+        if (options.some(value=>!value) || new Set(options).size !== 4) throw new Error('Row '+(index+2)+': provide four different non-empty options.')
+        if (!['A','B','C','D'].includes(correct)) throw new Error('Row '+(index+2)+': correct_answer must be A, B, C or D.')
+        if (!['easy','medium','hard'].includes(difficulty)) throw new Error('Row '+(index+2)+': difficulty must be easy, medium or hard.')
+        if (!Number.isFinite(marks)||marks<0||!Number.isFinite(negative)||negative<0) throw new Error('Row '+(index+2)+': marks must be non-negative numbers.')
+        return {stem:at(row,'question'),options,correct,explanation:at(row,'explanation'),difficulty,marks,negative}
+      })
+      setCsvPreview(parsed)
+      setNotice(parsed.length+' questions passed validation. Review the preview before importing.')
+    } catch (caught) { setCsvPreview([]); setError(caught instanceof Error ? caught.message : 'Could not parse CSV.') }
+  }
+
+  async function importCsvQuestions() {
+    const topic = topics.find(item=>item.id===questionTopicId)
+    if (!topic || !csvPreview.length) return
+    setBusy(true); setError(''); setNotice('')
+    const {data:batch,error:batchError}=await client.from('import_batches').insert({uploaded_by:userId,filename:'pasted-questions.csv',total_rows:csvPreview.length,ok_rows:csvPreview.length,error_rows:0,status:'previewed'}).select('id').single()
+    if(batchError){setError(batchError.message);setBusy(false);return}
+    const created:string[]=[]
+    for(const item of csvPreview){
+      const {data:q,error:qError}=await client.from('questions').insert({subject_id:topic.subject_id,topic_id:topic.id,difficulty:item.difficulty,language:'EN',stem:item.stem,explanation:item.explanation,marks_centi:Math.round(item.marks*100),negative_centi:Math.round(item.negative*100),import_batch_id:batch.id,status:'draft',created_by:userId}).select('id').single()
+      if(qError||!q){setError('Import stopped: '+(qError?.message??'Question creation failed')+'. '+created.length+' questions were imported before the error.');break}
+      created.push(q.id)
+      const {data:opts,error:optError}=await client.from('options').insert(item.options.map((option,index)=>({question_id:q.id,label:String.fromCharCode(65+index),option_text:option,position:index}))).select('id,label')
+      if(optError||!opts){await client.from('questions').delete().eq('id',q.id);created.pop();setError('Import stopped: '+(optError?.message??'Option creation failed')+'.');break}
+      const correct=opts.find(option=>option.label===item.correct)
+      const {error:keyError}=await client.from('question_keys').insert({question_id:q.id,correct_option_id:correct?.id})
+      if(keyError){await client.from('questions').delete().eq('id',q.id);created.pop();setError('Import stopped: '+keyError.message);break}
+      const {error:publishError}=await client.from('questions').update({status:'published'}).eq('id',q.id)
+      if(publishError){await client.from('questions').delete().eq('id',q.id);created.pop();setError('Import stopped: '+publishError.message);break}
+    }
+    await client.from('import_batches').update({ok_rows:created.length,error_rows:csvPreview.length-created.length,status:created.length===csvPreview.length?'committed':'previewed'}).eq('id',batch.id)
+    if(created.length){setNotice('Imported '+created.length+' of '+csvPreview.length+' questions.');setCsvText('');setCsvPreview([]);await refresh()}
+    setBusy(false)
+  }
+
   async function createTest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!selectedQuestionIds.length) { setError('Select at least one published question.'); return }
@@ -182,6 +258,15 @@ export default function AssessmentManager({ client, courseId, topics, userId }: 
       <label>Explanation<textarea value={explanation} onChange={e=>setExplanation(e.target.value)} rows={2} maxLength={10000}/></label>
       <button className="primary-button compact-button" type="submit" disabled={busy || !topics.length || !stem.trim() || optionTexts.some(value=>!value.trim())}>{busy ? 'Saving…' : 'Publish question'}</button>
     </form>
+
+    <div className="course-create-form">
+      <h3>Bulk import questions (CSV)</h3>
+      <p className="muted-copy">Choose a topic, paste CSV rows, preview validation, then import up to 500 multiple-choice questions.</p>
+      <label>Import topic<select value={questionTopicId} onChange={e=>setQuestionTopicId(e.target.value)} required>{topics.map(topic=><option key={topic.id} value={topic.id}>{topic.title}</option>)}</select></label>
+      <label>CSV content<textarea value={csvText} onChange={e=>setCsvText(e.target.value)} rows={7} placeholder={'question,option_a,option_b,option_c,option_d,correct_answer,explanation,difficulty,marks,negative_marks\nWhat is 2+2?,3,4,5,6,B,Basic addition,easy,1,0.25'}/></label>
+      <div className="session-actions"><button className="secondary-button" type="button" onClick={previewCsv} disabled={busy||!csvText.trim()}>Validate & preview</button><button className="primary-button compact-button" type="button" onClick={()=>void importCsvQuestions()} disabled={busy||!csvPreview.length||!questionTopicId}>{busy?'Importing…':'Import '+csvPreview.length+' questions'}</button></div>
+      {csvPreview.length>0 && <p className="muted-copy">Preview: {csvPreview.length} valid questions. First question: {csvPreview[0].stem}</p>}
+    </div>
 
     <div className="question-bank-panel">
       <div className="workspace-heading"><div><h3>Published questions ({questions.length})</h3></div><select value={filterTopicId} onChange={e=>setFilterTopicId(e.target.value)}><option value="all">All topics</option>{topics.map(topic=><option key={topic.id} value={topic.id}>{topic.title}</option>)}</select></div>
