@@ -293,8 +293,8 @@ declare
 begin
   if tg_op = 'DELETE' then target_test := old.test_id; else target_test := new.test_id; end if;
   if exists (select 1 from public.tests where id = target_test and status = 'published')
-    or exists (select 1 from public.attempts where test_id = target_test and status = 'in_progress') then
-    raise exception 'Unpublish the test and finish active attempts before changing its question list';
+    or exists (select 1 from public.attempts where test_id = target_test) then
+    raise exception 'Tests with attempts cannot have their question list changed';
   end if;
   if tg_op = 'DELETE' then return old; end if;
   select s.course_id into question_course
@@ -336,8 +336,8 @@ as $$
 begin
   if tg_op <> 'INSERT' and (
     exists (select 1 from public.questions where id = old.question_id and status = 'published')
-    or exists (select 1 from public.test_questions tq join public.tests t on t.id = tq.test_id where tq.question_id = old.question_id and (t.status = 'published' or exists (select 1 from public.attempts a where a.test_id = t.id and a.status = 'in_progress')))
-  ) then raise exception 'Unpublish the question and finish active attempts before changing its answer key'; end if;
+    or exists (select 1 from public.test_questions tq join public.tests t on t.id = tq.test_id where tq.question_id = old.question_id and (t.status = 'published' or exists (select 1 from public.attempts a where a.test_id = t.id)))
+  ) then raise exception 'Questions used by published tests or existing attempts cannot have their answer key changed'; end if;
   if tg_op <> 'DELETE' and (
     exists (select 1 from public.questions where id = new.question_id and status = 'published')
     or exists (select 1 from public.test_questions tq join public.tests t on t.id = tq.test_id where tq.question_id = new.question_id and (t.status = 'published' or exists (select 1 from public.attempts a where a.test_id = t.id and a.status = 'in_progress')))
@@ -357,7 +357,7 @@ begin
   if tg_op <> 'INSERT' and (
     exists (select 1 from public.questions where id = old.question_id and status = 'published')
     or exists (select 1 from public.test_questions tq join public.tests t on t.id = tq.test_id where tq.question_id = old.question_id and (t.status = 'published' or exists (select 1 from public.attempts a where a.test_id = t.id and a.status = 'in_progress')))
-  ) then raise exception 'Unpublish the question and finish active attempts before changing its options'; end if;
+  ) then raise exception 'Questions used by published tests or existing attempts cannot have their options changed'; end if;
   if tg_op <> 'DELETE' and (
     exists (select 1 from public.questions where id = new.question_id and status = 'published')
     or exists (select 1 from public.test_questions tq join public.tests t on t.id = tq.test_id where tq.question_id = new.question_id and (t.status = 'published' or exists (select 1 from public.attempts a where a.test_id = t.id and a.status = 'in_progress')))
@@ -374,9 +374,9 @@ returns trigger language plpgsql
 set search_path = public, pg_temp
 as $$
 begin
-  if tg_op <> 'INSERT' and (exists (select 1 from public.tests where id = old.test_id and status = 'published') or exists (select 1 from public.attempts where test_id = old.test_id and status = 'in_progress'))
-    then raise exception 'Unpublish the test and finish active attempts before changing its sections'; end if;
-  if tg_op <> 'DELETE' and (exists (select 1 from public.tests where id = new.test_id and status = 'published') or exists (select 1 from public.attempts where test_id = new.test_id and status = 'in_progress'))
+  if tg_op <> 'INSERT' and (exists (select 1 from public.tests where id = old.test_id and status = 'published') or exists (select 1 from public.attempts where test_id = old.test_id))
+    then raise exception 'Tests with attempts cannot have their sections changed'; end if;
+  if tg_op <> 'DELETE' and (exists (select 1 from public.tests where id = new.test_id and status = 'published') or exists (select 1 from public.attempts where test_id = new.test_id))
     then raise exception 'Unpublish the test and finish active attempts before changing its sections'; end if;
   if tg_op = 'DELETE' then return old; end if;
   return new;
@@ -393,7 +393,7 @@ begin
   if exists (
     select 1 from public.test_questions tq join public.tests t on t.id = tq.test_id
     where tq.question_id = old.id and (t.status = 'published' or exists (select 1 from public.attempts a where a.test_id = t.id and a.status = 'in_progress'))
-  ) then raise exception 'Question is used by a published test or an active attempt'; end if;
+  ) then raise exception 'Question is used by a published test or an existing attempt'; end if;
   if tg_op = 'DELETE' then return old; end if;
   return new;
 end;
