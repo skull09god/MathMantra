@@ -1,14 +1,129 @@
-import { BookOpen, BrainCircuit, CalendarDays, ChartNoAxesCombined, GraduationCap, ShieldCheck } from 'lucide-react'
+import { FormEvent, useEffect, useState } from 'react'
+import { BookOpen, BrainCircuit, CalendarDays, ChartNoAxesCombined, GraduationCap, LogOut, ShieldCheck } from 'lucide-react'
+import { supabase } from './lib/supabase'
+
+type Profile = { id: string; full_name: string; role: 'student' | 'teacher' | 'admin'; is_active: boolean }
+type AuthMode = 'login' | 'signup' | 'reset' | 'new-password'
+
 const modules = [
- { icon: BookOpen, title: 'Courses & lessons', detail: 'Exam families, subjects, topics, videos and notes.' },
- { icon: CalendarDays, title: 'Live classes', detail: 'Upcoming lectures, live streams and recordings.' },
- { icon: BrainCircuit, title: 'Question bank & tests', detail: 'Practice questions, mock tests and secure grading.' },
- { icon: ChartNoAxesCombined, title: 'Results & insights', detail: 'Attempt history, answer review and topic analysis.' },
- { icon: ShieldCheck, title: 'Role-based workspace', detail: 'Separate student, teacher and administrator permissions.' },
+  { icon: BookOpen, title: 'Courses & lessons', detail: 'Exam families, subjects, topics, videos and notes.' },
+  { icon: CalendarDays, title: 'Live classes', detail: 'Upcoming lectures, live streams and recordings.' },
+  { icon: BrainCircuit, title: 'Question bank & tests', detail: 'Practice questions, mock tests and secure grading.' },
+  { icon: ChartNoAxesCombined, title: 'Results & insights', detail: 'Attempt history, answer review and topic analysis.' },
+  { icon: ShieldCheck, title: 'Role-based workspace', detail: 'Separate student, teacher and administrator permissions.' },
 ]
-export default function App() { return <main className="page-shell">
- <header className="topbar"><a className="brand" href="/" aria-label="MathMantra home"><span className="brand-mark"><GraduationCap size={21}/></span>MathMantra</a><span className="environment-label">Development foundation</span></header>
- <section className="hero"><div className="eyebrow">GOVERNMENT EXAM PREPARATION</div><h1>Learn with direction.<br/><span>Prepare with confidence.</span></h1><p className="hero-copy">A focused learning space for quantitative aptitude, reasoning, English and communication — designed for students on everyday mobile devices.</p><div className="status-line"><span className="status-dot"/>Phase 0 foundation · Application modules are being implemented in stages</div></section>
- <section className="module-section" aria-labelledby="modules-heading"><div className="section-heading"><div><div className="eyebrow">PLATFORM BLUEPRINT</div><h2 id="modules-heading">One place for the whole preparation journey</h2></div><p>Functional modules will be released only after their backend rules and tests are in place.</p></div><div className="module-grid">{modules.map(({icon: Icon,title,detail})=><article className="module-card" key={title}><span className="module-icon"><Icon size={21}/></span><h3>{title}</h3><p>{detail}</p><span className="module-state">Planned · not yet enabled</span></article>)}</div></section>
- <footer className="footer"><span>MathMantra</span><span>Built incrementally · Security and correctness first</span></footer>
- </main> }
+
+export default function App() {
+  const [session, setSession] = useState<Awaited<ReturnType<NonNullable<typeof supabase>['auth']['getSession']>>['data']['session']>(null)
+  const [profile, setProfile] = useState<Profile | null>(null)
+  const [authMode, setAuthMode] = useState<AuthMode>('login')
+  const [authReady, setAuthReady] = useState(false)
+  const [profileLoading, setProfileLoading] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [fullName, setFullName] = useState('')
+  const [notice, setNotice] = useState('')
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (!supabase) { setAuthReady(true); return }
+    let active = true
+    const loadProfile = async (userId: string) => {
+      setProfileLoading(true)
+      const { data, error: profileError } = await supabase.from('profiles')
+        .select('id,full_name,role,is_active').eq('id', userId).maybeSingle()
+      if (!active) return
+      setProfile(data as Profile | null)
+      setError(profileError?.message ?? '')
+      setProfileLoading(false)
+    }
+    supabase.auth.getSession().then(({ data, error: sessionError }) => {
+      if (!active) return
+      setSession(data.session)
+      if (sessionError) setError(sessionError.message)
+      if (data.session) void loadProfile(data.session.user.id)
+      setAuthReady(true)
+    })
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (!active) return
+      setSession(nextSession)
+      if (event === 'PASSWORD_RECOVERY') setAuthMode('new-password')
+      if (nextSession) window.setTimeout(() => { if (active) void loadProfile(nextSession.user.id) }, 0)
+      else setProfile(null)
+    })
+    return () => { active = false; subscription.unsubscribe() }
+  }, [])
+
+  async function submitAuth(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!supabase) return
+    setBusy(true); setError(''); setNotice('')
+    try {
+      if (authMode === 'login') {
+        const { error: resultError } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
+        if (resultError) throw resultError
+      } else if (authMode === 'signup') {
+        const { data, error: resultError } = await supabase.auth.signUp({
+          email: email.trim(), password, options: { data: { full_name: fullName.trim() } },
+        })
+        if (resultError) throw resultError
+        if (!data.session) setNotice('Account created. Check your email to verify your address, then sign in.')
+        else setNotice('Account created successfully.')
+      } else if (authMode === 'reset') {
+        const { error: resultError } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin })
+        if (resultError) throw resultError
+        setNotice('If an account exists for this email, a password-reset link has been sent.')
+      } else {
+        const { error: resultError } = await supabase.auth.updateUser({ password })
+        if (resultError) throw resultError
+        setNotice('Password updated. You can continue using your account.')
+        setAuthMode('login'); setPassword('')
+      }
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Something went wrong. Please try again.')
+    } finally { setBusy(false) }
+  }
+
+  async function signOut() {
+    if (!supabase) return
+    setBusy(true); setError('')
+    const { error: resultError } = await supabase.auth.signOut()
+    if (resultError) setError(resultError.message)
+    setBusy(false)
+  }
+
+  if (!authReady || profileLoading) return <main className="auth-shell"><div className="auth-card"><span className="brand-mark"><GraduationCap size={22}/></span><p>Loading your MathMantra workspace…</p></div></main>
+
+  if (session && profile?.is_active) return <main className="page-shell">
+    <header className="topbar"><a className="brand" href="/" aria-label="MathMantra home"><span className="brand-mark"><GraduationCap size={21}/></span>MathMantra</a><div className="user-menu"><span>{profile.full_name || session.user.email} · {profile.role}</span><button className="secondary-button" onClick={signOut} disabled={busy}><LogOut size={15}/>Sign out</button></div></header>
+    <section className="hero"><div className="eyebrow">{profile.role.toUpperCase()} WORKSPACE</div><h1>Welcome back,<br/><span>{profile.full_name || 'learner'}.</span></h1><p className="hero-copy">Your account is connected. The course catalogue and role-specific tools are being added in the next delivery phase.</p><div className="status-line"><span className="status-dot"/>Signed in as {session.user.email}</div></section>
+    {error && <p className="form-error" role="alert">{error}</p>}
+    <section className="module-section"><div className="section-heading"><div><div className="eyebrow">WORKSPACE MODULES</div><h2>Your learning journey, in one place</h2></div></div><div className="module-grid">{modules.map(({icon: Icon,title,detail})=><article className="module-card" key={title}><span className="module-icon"><Icon size={21}/></span><h3>{title}</h3><p>{detail}</p><span className="module-state">Not enabled yet</span></article>)}</div></section>
+  </main>
+
+  if (session && !profile?.is_active) return <main className="auth-shell"><section className="auth-card"><span className="brand-mark"><ShieldCheck size={22}/></span><h1>Account unavailable</h1><p className="auth-description">Your profile is missing or inactive. Contact the platform administrator.</p>{error && <p className="form-error" role="alert">{error}</p>}<button className="primary-button" onClick={signOut} disabled={busy}>Sign out</button></section></main>
+
+  return <main className="auth-shell">
+    <section className="auth-card">
+      <a className="brand auth-brand" href="/"><span className="brand-mark"><GraduationCap size={21}/></span>MathMantra</a>
+      <div className="eyebrow">GOVERNMENT EXAM PREPARATION</div>
+      <h1>{authMode === 'signup' ? 'Create your account' : authMode === 'reset' ? 'Reset your password' : authMode === 'new-password' ? 'Choose a new password' : 'Welcome back'}</h1>
+      <p className="auth-description">{authMode === 'signup' ? 'Start building a consistent preparation routine.' : authMode === 'reset' ? 'We’ll send a secure password-reset link to your email.' : authMode === 'new-password' ? 'Use a strong password you have not used before.' : 'Sign in to continue your preparation.'}</p>
+      {!supabase && <div className="setup-notice" role="status"><strong>Backend not connected yet.</strong><span>Configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env.local after setting up the Supabase project. Authentication is intentionally unavailable until then.</span></div>}
+      <form onSubmit={submitAuth}>
+        {authMode === 'signup' && <label>Full name<input autoComplete="name" value={fullName} onChange={e=>setFullName(e.target.value)} minLength={2} maxLength={120} required disabled={!supabase}/></label>}
+        {authMode !== 'new-password' && <label>Email address<input type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} required disabled={!supabase}/></label>}
+        {(authMode === 'login' || authMode === 'signup' || authMode === 'new-password') && <label>{authMode === 'new-password' ? 'New password' : 'Password'}<input type="password" autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={e=>setPassword(e.target.value)} minLength={10} required disabled={!supabase}/></label>}
+        {error && <p className="form-error" role="alert">{error}</p>}
+        {notice && <p className="form-notice" role="status">{notice}</p>}
+        <button className="primary-button" type="submit" disabled={!supabase || busy}>{busy ? 'Please wait…' : authMode === 'signup' ? 'Create account' : authMode === 'reset' ? 'Send reset link' : authMode === 'new-password' ? 'Update password' : 'Sign in'}</button>
+      </form>
+      {supabase && <div className="auth-links">
+        {authMode === 'login' && <><button onClick={()=>{setAuthMode('signup');setError('');setNotice('')}}>Create an account</button><button onClick={()=>{setAuthMode('reset');setError('');setNotice('')}}>Forgot password?</button></>}
+        {authMode !== 'login' && authMode !== 'new-password' && <button onClick={()=>{setAuthMode('login');setError('');setNotice('')}}>Back to sign in</button>}
+      </div>}
+    </section>
+    <p className="auth-footnote">Your progress matters. Learn steadily, improve daily.</p>
+  </main>
+}
