@@ -12,7 +12,7 @@ A feature is marked complete only when the relevant implementation and automated
 - [x] CI typecheck, lint, unit tests, production build and high/critical dependency audit gate.
 - [x] Supabase CLI migration validation added to CI.
 - [ ] Commit a reproducible npm lockfile.
-- [ ] Complete clean-stack seed and integration CI run.
+- [x] Complete clean-stack seed and integration CI run (all migrations, demo seeding and backend checks passed).
 
 ## Phase 1 — authentication, roles and catalog
 
@@ -23,7 +23,7 @@ A feature is marked complete only when the relevant implementation and automated
 - [x] RLS policies for profiles, courses, subjects, topics and enrollments.
 - [x] Role-aware student, teacher and admin course workspace.
 - [x] Subject and topic authoring UI.
-- [ ] Complete and record RLS negative tests in CI.
+- [x] RLS negative tests run in CI for profile privacy, role escalation, answer-key isolation, enrollment privacy and draft-course visibility.
 
 ## Phase 2 — learning content
 
