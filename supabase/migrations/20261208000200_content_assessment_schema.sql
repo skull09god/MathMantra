@@ -266,6 +266,116 @@ create trigger tests_created_by before insert or update on public.tests
 create trigger announcements_created_by before insert or update on public.announcements
   for each row execute function public.enforce_created_by();
 
+create or replace function public.validate_question_scope()
+returns trigger language plpgsql
+set search_path = public, pg_temp
+as $
+declare expected_subject uuid;
+begin
+  select subject_id into expected_subject from public.topics where id = new.topic_id;
+  if expected_subject is null or expected_subject <> new.subject_id then
+    raise exception 'Question subject must match the selected topic';
+  end if;
+  return new;
+end;
+$;
+create trigger questions_validate_scope before insert or update of subject_id, topic_id on public.questions
+  for each row execute function public.validate_question_scope();
+
+create or replace function public.validate_test_question_scope()
+returns trigger language plpgsql
+set search_path = public, pg_temp
+as $
+declare question_course uuid;
+declare test_course uuid;
+begin
+  select s.course_id into question_course
+    from public.questions q join public.subjects s on s.id = q.subject_id
+    where q.id = new.question_id;
+  select course_id into test_course from public.tests where id = new.test_id;
+  if question_course is null or test_course is null or question_course <> test_course then
+    raise exception 'Test questions must belong to the same course as the test';
+  end if;
+  if exists (select 1 from public.tests where id = new.test_id and status = 'published') then
+    raise exception 'Unpublish the test before changing its question list';
+  end if;
+  return new;
+end;
+$;
+create trigger test_questions_validate_scope before insert or update on public.test_questions
+  for each row execute function public.validate_test_question_scope();
+
+create or replace function public.validate_attempt_answer_scope()
+returns trigger language plpgsql
+set search_path = public, pg_temp
+as $
+declare target_test uuid;
+begin
+  select test_id into target_test from public.attempts where id = new.attempt_id;
+  if target_test is null or not exists (
+    select 1 from public.test_questions where test_id = target_test and question_id = new.question_id
+  ) then
+    raise exception 'Answer question is not part of this attempt';
+  end if;
+  if new.selected_option_id is not null and not exists (
+    select 1 from public.options where id = new.selected_option_id and question_id = new.question_id
+  ) then
+    raise exception 'Selected option does not belong to this question';
+  end if;
+  return new;
+end;
+$;
+create trigger attempt_answers_validate_scope before insert or update on public.attempt_answers
+  for each row execute function public.validate_attempt_answer_scope();
+
+create or replace function public.prevent_published_question_key_changes()
+returns trigger language plpgsql
+set search_path = public, pg_temp
+as $
+declare target_question uuid;
+begin
+  target_question := case when tg_op = 'DELETE' then old.question_id else new.question_id end;
+  if exists (select 1 from public.questions where id = target_question and status = 'published') then
+    raise exception 'Unpublish the question before changing its answer key';
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end;
+$;
+create trigger question_keys_immutable_when_published before insert or update or delete on public.question_keys
+  for each row execute function public.prevent_published_question_key_changes();
+
+create or replace function public.prevent_published_option_changes()
+returns trigger language plpgsql
+set search_path = public, pg_temp
+as $
+declare target_question uuid;
+begin
+  target_question := case when tg_op = 'DELETE' then old.question_id else new.question_id end;
+  if exists (select 1 from public.questions where id = target_question and status = 'published') then
+    raise exception 'Unpublish the question before changing its options';
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end;
+$;
+create trigger options_immutable_when_published before insert or update or delete on public.options
+  for each row execute function public.prevent_published_option_changes();
+
+create or replace function public.prevent_published_section_changes()
+returns trigger language plpgsql
+set search_path = public, pg_temp
+as $
+declare target_test uuid;
+begin
+  target_test := case when tg_op = 'DELETE' then old.test_id else new.test_id end;
+  if exists (select 1 from public.tests where id = target_test and status = 'published') then
+    raise exception 'Unpublish the test before changing its sections';
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end;
+$;
+create trigger test_sections_immutable_when_published before insert or update or delete on public.test_sections
+  for each row execute function public.prevent_published_section_changes();
+
 create or replace function public.validate_question_publish()
 returns trigger language plpgsql
 set search_path = public, pg_temp
@@ -430,4 +540,10 @@ grant execute on function public.can_view_question_image(uuid) to authenticated;
 revoke all on function public.enforce_created_by() from public, anon, authenticated;
 revoke all on function public.validate_question_publish() from public, anon, authenticated;
 revoke all on function public.validate_test_publish() from public, anon, authenticated;
+revoke all on function public.validate_question_scope() from public, anon, authenticated;
+revoke all on function public.validate_test_question_scope() from public, anon, authenticated;
+revoke all on function public.validate_attempt_answer_scope() from public, anon, authenticated;
+revoke all on function public.prevent_published_question_key_changes() from public, anon, authenticated;
+revoke all on function public.prevent_published_option_changes() from public, anon, authenticated;
+revoke all on function public.prevent_published_section_changes() from public, anon, authenticated;
 grant select, insert, update, delete on public.announcements to authenticated;
