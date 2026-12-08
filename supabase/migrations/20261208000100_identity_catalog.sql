@@ -141,6 +141,7 @@ as $$
 declare result public.enrollments;
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
+  if not exists (select 1 from public.profiles where id = auth.uid() and is_active = true) then raise exception 'Active profile required'; end if;
   if not exists (select 1 from public.courses where id = target_course and status = 'published') then
     raise exception 'Course is not available for enrollment';
   end if;
@@ -182,6 +183,8 @@ alter table public.activity_log enable row level security;
 
 create policy profiles_read_self_or_admin on public.profiles
   for select to authenticated using (id = auth.uid() or public.is_admin());
+create policy profiles_update_self on public.profiles
+  for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
 create policy courses_read_published_or_manager on public.courses
   for select to authenticated using (status = 'published' or created_by = auth.uid() or public.is_admin());
 create policy courses_insert_teacher on public.courses
@@ -196,10 +199,8 @@ create policy courses_delete_manager on public.courses
 
 create policy subjects_read_published_or_manager on public.subjects
   for select to authenticated using (
-    status = 'published' or exists (
-      select 1 from public.courses c where c.id = course_id
-      and (c.created_by = auth.uid() or public.is_admin())
-    )
+    exists (select 1 from public.courses c where c.id = course_id and c.status = 'published')
+    or public.owns_course(course_id)
   );
 create policy subjects_insert_manager on public.subjects
   for insert to authenticated with check (public.owns_course(course_id));
@@ -211,10 +212,11 @@ create policy subjects_delete_manager on public.subjects
 
 create policy topics_read_published_or_manager on public.topics
   for select to authenticated using (
-    status = 'published' or exists (
+    exists (
       select 1 from public.subjects s join public.courses c on c.id = s.course_id
-      where s.id = subject_id and (c.created_by = auth.uid() or public.is_admin())
+      where s.id = subject_id and s.status = 'published' and c.status = 'published'
     )
+    or exists (select 1 from public.subjects s where s.id = subject_id and public.owns_course(s.course_id))
   );
 create policy topics_insert_manager on public.topics
   for insert to authenticated with check (
