@@ -29,24 +29,25 @@ export default function App() {
 
   useEffect(() => {
     if (!supabase) return
+    const client = supabase
     let active = true
     const loadProfile = async (userId: string) => {
       setProfileLoading(true)
-      const { data, error: profileError } = await supabase.from('profiles')
+      const { data, error: profileError } = await client.from('profiles')
         .select('id,full_name,role,is_active').eq('id', userId).maybeSingle()
       if (!active) return
       setProfile(data as Profile | null)
       setError(profileError?.message ?? '')
       setProfileLoading(false)
     }
-    supabase.auth.getSession().then(({ data, error: sessionError }) => {
+    client.auth.getSession().then(({ data, error: sessionError }) => {
       if (!active) return
       setSession(data.session)
       if (sessionError) setError(sessionError.message)
       if (data.session) void loadProfile(data.session.user.id)
       setAuthReady(true)
     })
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
+    const { data: { subscription } } = client.auth.onAuthStateChange((event, nextSession) => {
       if (!active) return
       setSession(nextSession)
       if (event === 'PASSWORD_RECOVERY') setAuthMode('new-password')
