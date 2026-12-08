@@ -22,7 +22,7 @@ A feature is marked complete only when the relevant implementation and automated
 - [x] Course catalog, course creation, publish/unpublish and student enrollment.
 - [x] RLS policies for profiles, courses, subjects, topics and enrollments.
 - [x] Role-aware student, teacher and admin course workspace.
-- [ ] Subject and topic authoring UI.
+- [x] Subject and topic authoring UI.
 - [ ] Complete and record RLS negative tests in CI.
 
 ## Phase 2 — learning content
@@ -30,8 +30,9 @@ A feature is marked complete only when the relevant implementation and automated
 - [x] Database schema for YouTube lessons, live sessions and private PDF resources.
 - [x] Private Storage buckets and enrollment/ownership policies.
 - [x] Local demo lesson, live-session statuses and PDF note fixtures.
-- [ ] Student course-content viewer and teacher content-authoring UI.
-- [ ] Upload validation and signed-download UI tests.
+- [x] Student course-content viewer and teacher content-authoring UI for YouTube lessons, live sessions, PDF notes and announcements.
+- [x] Client-side PDF signature/size validation and private signed-download flow.
+- [ ] Server-side upload validation and upload UI tests.
 
 ## Phase 3 — question bank
 
@@ -39,8 +40,9 @@ A feature is marked complete only when the relevant implementation and automated
 - [x] Server-side protection of answer keys from student queries.
 - [x] Publish-time question validation and protection against editing questions used by published/active tests.
 - [x] Local demo seed for 200 questions across eight topics.
-- [ ] Teacher question-bank CRUD UI.
-- [ ] CSV/XLSX preview, validation, atomic import and undo workflow.
+- [x] Teacher manual question authoring with options, answer keys, explanations and scoring.
+- [x] Test builder with question selection, sections and publish/unpublish.
+- [ ] Question edit/delete UI and CSV/XLSX preview, validation, atomic import and undo workflow.
 
 ## Phase 4 — test engine
 
@@ -56,7 +58,8 @@ A feature is marked complete only when the relevant implementation and automated
 - [x] Admin role-management UI.
 - [x] Announcements and activity-log schema.
 - [x] Role changes recorded in the activity log.
-- [ ] Admin analytics, monitoring and audit-log viewer.
+- [x] Admin metrics dashboard and recent activity/audit viewer.
+- [x] Activity events for course, enrollment, question, test, lesson, live-session, resource and announcement changes.
 - [ ] Accessibility and security review.
 - [ ] 100/200/300/500-user performance testing.
 - [ ] Cloudflare Pages and Supabase production deployment.
