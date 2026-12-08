@@ -1,0 +1,323 @@
+-- MathMantra Phase 2/3: learning content, question bank, tests and learner records.
+create type public.difficulty_level as enum ('easy','medium','hard');
+create type public.content_language as enum ('EN','HI');
+create type public.live_session_status as enum ('scheduled','live','ended','cancelled');
+create type public.test_type as enum ('full','sectional','topic','previous_year');
+create type public.attempt_status as enum ('in_progress','submitted','expired');
+
+create table public.videos (
+  id uuid primary key default gen_random_uuid(),
+  topic_id uuid not null references public.topics(id) on delete cascade,
+  title text not null,
+  youtube_id text not null check (youtube_id ~ '^[A-Za-z0-9_-]{11}$'),
+  status public.publish_status not null default 'draft',
+  created_by uuid not null references public.profiles(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table public.live_sessions (
+  id uuid primary key default gen_random_uuid(),
+  topic_id uuid not null references public.topics(id) on delete cascade,
+  title text not null,
+  scheduled_at timestamptz not null,
+  youtube_id text not null check (youtube_id ~ '^[A-Za-z0-9_-]{11}$'),
+  recording_youtube_id text check (recording_youtube_id is null or recording_youtube_id ~ '^[A-Za-z0-9_-]{11}$'),
+  status public.live_session_status not null default 'scheduled',
+  created_by uuid not null references public.profiles(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table public.resources (
+  id uuid primary key default gen_random_uuid(),
+  topic_id uuid not null references public.topics(id) on delete cascade,
+  title text not null,
+  file_path text not null unique,
+  size_bytes bigint not null check (size_bytes between 1 and 10485760),
+  content_type text not null check (content_type = 'application/pdf'),
+  status public.publish_status not null default 'draft',
+  created_by uuid not null references public.profiles(id),
+  created_at timestamptz not null default now()
+);
+
+create table public.import_batches (
+  id uuid primary key default gen_random_uuid(),
+  uploaded_by uuid not null references public.profiles(id),
+  filename text not null,
+  total_rows integer not null default 0 check (total_rows between 0 and 500),
+  ok_rows integer not null default 0 check (ok_rows >= 0),
+  error_rows integer not null default 0 check (error_rows >= 0),
+  status text not null default 'previewed' check (status in ('previewed','committed','undone')),
+  created_at timestamptz not null default now()
+);
+
+create table public.questions (
+  id uuid primary key default gen_random_uuid(),
+  subject_id uuid not null references public.subjects(id) on delete cascade,
+  topic_id uuid not null references public.topics(id) on delete cascade,
+  difficulty public.difficulty_level not null,
+  language public.content_language not null default 'EN',
+  stem text not null check (char_length(stem) between 1 and 10000),
+  stem_image_path text,
+  explanation text not null default '',
+  marks_centi integer not null default 100 check (marks_centi between 0 and 100000),
+  negative_centi integer not null default 0 check (negative_centi between 0 and 100000),
+  import_batch_id uuid references public.import_batches(id) on delete set null,
+  content_hash text,
+  status public.publish_status not null default 'draft',
+  created_by uuid not null references public.profiles(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create unique index questions_topic_hash_unique on public.questions(topic_id, content_hash) where content_hash is not null;
+
+create table public.options (
+  id uuid primary key default gen_random_uuid(),
+  question_id uuid not null references public.questions(id) on delete cascade,
+  label text not null check (label in ('A','B','C','D','E')),
+  option_text text not null check (char_length(option_text) between 1 and 4000),
+  image_path text,
+  position smallint not null default 0,
+  unique (question_id, label),
+  unique (id, question_id)
+);
+
+create table public.question_keys (
+  question_id uuid primary key references public.questions(id) on delete cascade,
+  correct_option_id uuid not null,
+  foreign key (correct_option_id, question_id) references public.options(id, question_id) on delete cascade
+);
+
+create table public.tests (
+  id uuid primary key default gen_random_uuid(),
+  course_id uuid not null references public.courses(id) on delete cascade,
+  title text not null check (char_length(title) between 2 and 180),
+  description text not null default '',
+  type public.test_type not null,
+  duration_minutes integer not null check (duration_minutes between 1 and 600),
+  start_at timestamptz,
+  end_at timestamptz,
+  max_attempts smallint not null default 1 check (max_attempts between 1 and 20),
+  shuffle boolean not null default false,
+  status public.publish_status not null default 'draft',
+  created_by uuid not null references public.profiles(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint tests_window_valid check (start_at is null or end_at is null or end_at > start_at)
+);
+
+create table public.test_sections (
+  id uuid primary key default gen_random_uuid(),
+  test_id uuid not null references public.tests(id) on delete cascade,
+  name text not null,
+  position integer not null default 0,
+  duration_minutes integer check (duration_minutes is null or duration_minutes between 1 and 600),
+  unique (test_id, position)
+);
+
+create table public.test_questions (
+  id uuid primary key default gen_random_uuid(),
+  test_id uuid not null references public.tests(id) on delete cascade,
+  section_id uuid not null references public.test_sections(id) on delete cascade,
+  question_id uuid not null references public.questions(id) on delete restrict,
+  position integer not null default 0,
+  marks_override_centi integer check (marks_override_centi is null or marks_override_centi between 0 and 100000),
+  negative_override_centi integer check (negative_override_centi is null or negative_override_centi between 0 and 100000),
+  unique (test_id, question_id),
+  unique (section_id, position)
+);
+
+create table public.attempts (
+  id uuid primary key default gen_random_uuid(),
+  test_id uuid not null references public.tests(id) on delete restrict,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  started_at timestamptz not null default clock_timestamp(),
+  expires_at timestamptz not null,
+  submitted_at timestamptz,
+  status public.attempt_status not null default 'in_progress',
+  score_centi integer not null default 0,
+  correct integer not null default 0,
+  wrong integer not null default 0,
+  skipped integer not null default 0,
+  created_at timestamptz not null default now()
+);
+create unique index attempts_one_in_progress_per_user_test
+  on public.attempts(user_id, test_id) where status = 'in_progress';
+create index attempts_test_status_score on public.attempts(test_id, status, score_centi desc);
+create index attempts_user_created on public.attempts(user_id, created_at desc);
+
+create table public.attempt_answers (
+  attempt_id uuid not null references public.attempts(id) on delete cascade,
+  question_id uuid not null references public.questions(id) on delete restrict,
+  selected_option_id uuid references public.options(id) on delete set null,
+  marked_for_review boolean not null default false,
+  time_spent_seconds integer not null default 0 check (time_spent_seconds between 0 and 86400),
+  updated_at timestamptz not null default now(),
+  primary key (attempt_id, question_id)
+);
+
+create table public.announcements (
+  id uuid primary key default gen_random_uuid(),
+  course_id uuid not null references public.courses(id) on delete cascade,
+  title text not null check (char_length(title) between 2 and 160),
+  body text not null check (char_length(body) between 1 and 5000),
+  created_by uuid not null references public.profiles(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index videos_topic_status on public.videos(topic_id, status);
+create index live_sessions_topic_scheduled on public.live_sessions(topic_id, scheduled_at);
+create index resources_topic_status on public.resources(topic_id, status);
+create index questions_topic_difficulty on public.questions(topic_id, difficulty, status);
+create index questions_subject on public.questions(subject_id);
+create index options_question_position on public.options(question_id, position);
+create index tests_course_status on public.tests(course_id, status, start_at);
+create index test_sections_test_position on public.test_sections(test_id, position);
+create index test_questions_test_section_position on public.test_questions(test_id, section_id, position);
+create index attempt_answers_question on public.attempt_answers(question_id);
+create index announcements_course_created on public.announcements(course_id, created_at desc);
+
+create or replace function public.owns_topic(target_topic uuid)
+returns boolean language sql stable security definer
+set search_path = public, pg_temp
+as $$
+  select exists (
+    select 1 from public.topics t
+    join public.subjects s on s.id = t.subject_id
+    where t.id = target_topic and public.owns_course(s.course_id)
+  )
+$$;
+
+create or replace function public.can_view_topic(target_topic uuid)
+returns boolean language sql stable security definer
+set search_path = public, pg_temp
+as $$
+  select public.owns_topic(target_topic) or exists (
+    select 1 from public.topics t
+    join public.subjects s on s.id = t.subject_id
+    join public.courses c on c.id = s.course_id
+    join public.enrollments e on e.course_id = c.id
+    where t.id = target_topic and t.status = 'published'
+      and s.status = 'published' and c.status = 'published'
+      and e.user_id = auth.uid() and e.status = 'active'
+  )
+$$;
+
+create or replace function public.can_manage_test(target_test uuid)
+returns boolean language sql stable security definer
+set search_path = public, pg_temp
+as $$
+  select exists (select 1 from public.tests t where t.id = target_test and public.owns_course(t.course_id))
+$$;
+
+create or replace function public.owns_question(target_question uuid)
+returns boolean language sql stable security definer
+set search_path = public, pg_temp
+as $$
+  select exists (select 1 from public.questions q where q.id = target_question and public.owns_topic(q.topic_id))
+$$;
+
+alter table public.videos enable row level security;
+alter table public.live_sessions enable row level security;
+alter table public.resources enable row level security;
+alter table public.import_batches enable row level security;
+alter table public.questions enable row level security;
+alter table public.options enable row level security;
+alter table public.question_keys enable row level security;
+alter table public.tests enable row level security;
+alter table public.test_sections enable row level security;
+alter table public.test_questions enable row level security;
+alter table public.attempts enable row level security;
+alter table public.attempt_answers enable row level security;
+alter table public.announcements enable row level security;
+
+create policy videos_read on public.videos for select to authenticated
+  using ((status = 'published' and public.can_view_topic(topic_id)) or public.owns_topic(topic_id));
+create policy videos_manage on public.videos for all to authenticated
+  using (public.owns_topic(topic_id)) with check (public.owns_topic(topic_id));
+
+create policy live_sessions_read on public.live_sessions for select to authenticated
+  using ((status <> 'cancelled' and public.can_view_topic(topic_id)) or public.owns_topic(topic_id));
+create policy live_sessions_manage on public.live_sessions for all to authenticated
+  using (public.owns_topic(topic_id)) with check (public.owns_topic(topic_id));
+
+create policy resources_read on public.resources for select to authenticated
+  using ((status = 'published' and public.can_view_topic(topic_id)) or public.owns_topic(topic_id));
+create policy resources_manage on public.resources for all to authenticated
+  using (public.owns_topic(topic_id)) with check (public.owns_topic(topic_id));
+
+create policy import_batches_read on public.import_batches for select to authenticated
+  using (uploaded_by = auth.uid() or public.is_admin());
+create policy import_batches_insert on public.import_batches for insert to authenticated
+  with check (uploaded_by = auth.uid() and public.current_app_role() in ('teacher','admin'));
+
+create policy questions_manage on public.questions for all to authenticated
+  using (public.owns_topic(topic_id)) with check (public.owns_topic(topic_id));
+create policy options_manage on public.options for all to authenticated
+  using (public.owns_question(question_id)) with check (public.owns_question(question_id));
+create policy question_keys_manage on public.question_keys for all to authenticated
+  using (public.owns_question(question_id)) with check (public.owns_question(question_id));
+
+create policy tests_read on public.tests for select to authenticated
+  using (
+    (status = 'published' and exists (
+      select 1 from public.enrollments e where e.course_id = tests.course_id
+        and e.user_id = auth.uid() and e.status = 'active'
+    )) or public.owns_course(course_id)
+  );
+create policy tests_manage on public.tests for all to authenticated
+  using (public.owns_course(course_id)) with check (public.owns_course(course_id));
+create policy test_sections_manage on public.test_sections for all to authenticated
+  using (public.can_manage_test(test_id)) with check (public.can_manage_test(test_id));
+create policy test_questions_manage on public.test_questions for all to authenticated
+  using (public.can_manage_test(test_id)) with check (public.can_manage_test(test_id));
+
+create policy attempts_read_own_or_manager on public.attempts for select to authenticated
+  using (user_id = auth.uid() or public.can_manage_test(test_id) or public.is_admin());
+create policy attempt_answers_read_own_or_manager on public.attempt_answers for select to authenticated
+  using (
+    exists (select 1 from public.attempts a where a.id = attempt_id and a.user_id = auth.uid())
+    or exists (select 1 from public.attempts a where a.id = attempt_id and public.can_manage_test(a.test_id))
+    or public.is_admin()
+  );
+
+create policy announcements_read on public.announcements for select to authenticated
+  using (
+    public.owns_course(course_id) or exists (
+      select 1 from public.enrollments e join public.courses c on c.id = e.course_id
+      where e.course_id = announcements.course_id and e.user_id = auth.uid()
+        and e.status = 'active' and c.status = 'published'
+    )
+  );
+create policy announcements_manage on public.announcements for all to authenticated
+  using (public.owns_course(course_id)) with check (public.owns_course(course_id));
+
+-- Private buckets. File paths begin with the topic UUID.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values
+  ('course-resources','course-resources',false,10485760,array['application/pdf']),
+  ('question-images','question-images',false,5242880,array['image/png','image/jpeg','image/webp'])
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+create policy course_resources_read on storage.objects for select to authenticated
+  using (bucket_id = 'course-resources' and public.can_view_topic((storage.foldername(name))[1]::uuid));
+create policy course_resources_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'course-resources' and public.owns_topic((storage.foldername(name))[1]::uuid));
+create policy course_resources_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'course-resources' and public.owns_topic((storage.foldername(name))[1]::uuid));
+
+create policy question_images_read on storage.objects for select to authenticated
+  using (bucket_id = 'question-images' and public.can_view_topic((storage.foldername(name))[1]::uuid));
+create policy question_images_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'question-images' and public.owns_topic((storage.foldername(name))[1]::uuid));
+create policy question_images_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'question-images' and public.owns_topic((storage.foldername(name))[1]::uuid));
+
+grant select, insert, update, delete on public.videos, public.live_sessions, public.resources to authenticated;
+grant select, insert, update, delete on public.questions, public.options, public.question_keys to authenticated;
+grant select, insert, update, delete on public.tests, public.test_sections, public.test_questions to authenticated;
+grant select on public.import_batches, public.attempts, public.attempt_answers to authenticated;
+grant select, insert on public.import_batches to authenticated;
+grant select, insert, update, delete on public.announcements to authenticated;
