@@ -203,7 +203,7 @@ export default function CourseContentWorkspace({ client, course, role, userId, o
 
   async function prepareDownload(resource: Resource) {
     setBusy(true); setError('')
-    const { data, error: signedError } = await client.storage.from('course-resources').createSignedUrl(resource.file_path, 60)
+    const { data, error: signedError } = await client.storage.from('course-resources').createSignedUrl(resource.file_path, 3600)
     if (signedError) setError(signedError.message)
     else if (data?.signedUrl) setDownloadUrls(current => ({ ...current, [resource.id]: data.signedUrl }))
     setBusy(false)
