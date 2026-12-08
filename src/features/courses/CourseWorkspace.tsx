@@ -52,7 +52,7 @@ export default function CourseWorkspace({ client, userId, role }: Props) {
     setLoading(false)
   }, [client, role, userId])
 
-  useEffect(() => { void refresh() }, [refresh])
+  useEffect(() => { void Promise.resolve().then(refresh) }, [refresh])
 
   async function enroll(course: Course) {
     setBusyId(course.id); setError(''); setNotice('')
