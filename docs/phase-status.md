@@ -62,7 +62,8 @@ A feature is marked complete only when the relevant implementation and automated
 - [x] Activity events for course, enrollment, question, test, lesson, live-session, resource and announcement changes.
 - [ ] Accessibility and security review.
 - [ ] 100/200/300/500-user performance testing.
-- [ ] Cloudflare Pages and Supabase production deployment.
+- [x] Cloudflare Pages SPA fallback, baseline security headers and manual deployment workflow/runbook.
+- [ ] Hosted Supabase/Cloudflare project configuration, production deployment and live smoke test (requires owner credentials).
 
 ## Current limitations
 
