@@ -34,7 +34,7 @@ export default function AssessmentManager({ client, courseId, topics, userId }: 
     const topicIds = topics.map(topic => topic.id)
     if (topicIds.length) {
       const { data, error: questionError } = await client.from('questions')
-        .select('id,topic_id,stem,difficulty,status,created_at').in('topic_id', topicIds)
+        .select('id,topic_id,stem,difficulty,status,created_at').in('topic_id', topicIds).eq('status', 'published')
         .order('created_at', { ascending: false })
       if (questionError) setError(questionError.message)
       else setQuestions((data ?? []) as Question[])
