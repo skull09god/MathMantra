@@ -217,14 +217,14 @@ $$;
 create or replace function public.owns_question(target_question uuid)
 returns boolean language sql stable security definer
 set search_path = public, pg_temp
-as $
+as $$
   select exists (select 1 from public.questions q where q.id = target_question and public.owns_topic(q.topic_id))
-$;
+$$;
 
 create or replace function public.can_view_question_image(target_question uuid)
 returns boolean language sql stable security definer
 set search_path = public, pg_temp
-as $
+as $$
   select public.owns_question(target_question) or exists (
     select 1 from public.questions q
     join public.topics t on t.id = q.topic_id
@@ -237,12 +237,12 @@ as $
       and t.status = 'published' and s.status = 'published' and c.status = 'published'
       and te.status = 'published' and e.user_id = auth.uid() and e.status = 'active'
   )
-$;
+$$;
 
 create or replace function public.enforce_created_by()
 returns trigger language plpgsql
 set search_path = public, pg_temp
-as $
+as $$
 begin
   if tg_op = 'INSERT' then
     if auth.uid() is not null then new.created_by := auth.uid(); end if;
@@ -251,7 +251,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 create trigger videos_created_by before insert or update on public.videos
   for each row execute function public.enforce_created_by();
@@ -269,7 +269,7 @@ create trigger announcements_created_by before insert or update on public.announ
 create or replace function public.validate_question_scope()
 returns trigger language plpgsql
 set search_path = public, pg_temp
-as $
+as $$
 declare expected_subject uuid;
 begin
   select subject_id into expected_subject from public.topics where id = new.topic_id;
@@ -278,14 +278,14 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 create trigger questions_validate_scope before insert or update of subject_id, topic_id on public.questions
   for each row execute function public.validate_question_scope();
 
 create or replace function public.validate_test_question_scope()
 returns trigger language plpgsql
 set search_path = public, pg_temp
-as $
+as $$
 declare question_course uuid;
 declare test_course uuid;
 begin
@@ -301,14 +301,14 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 create trigger test_questions_validate_scope before insert or update on public.test_questions
   for each row execute function public.validate_test_question_scope();
 
 create or replace function public.validate_attempt_answer_scope()
 returns trigger language plpgsql
 set search_path = public, pg_temp
-as $
+as $$
 declare target_test uuid;
 begin
   select test_id into target_test from public.attempts where id = new.attempt_id;
@@ -324,14 +324,14 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 create trigger attempt_answers_validate_scope before insert or update on public.attempt_answers
   for each row execute function public.validate_attempt_answer_scope();
 
 create or replace function public.prevent_published_question_key_changes()
 returns trigger language plpgsql
 set search_path = public, pg_temp
-as $
+as $$
 declare target_question uuid;
 begin
   target_question := case when tg_op = 'DELETE' then old.question_id else new.question_id end;
@@ -340,14 +340,14 @@ begin
   end if;
   return case when tg_op = 'DELETE' then old else new end;
 end;
-$;
+$$;
 create trigger question_keys_immutable_when_published before insert or update or delete on public.question_keys
   for each row execute function public.prevent_published_question_key_changes();
 
 create or replace function public.prevent_published_option_changes()
 returns trigger language plpgsql
 set search_path = public, pg_temp
-as $
+as $$
 declare target_question uuid;
 begin
   target_question := case when tg_op = 'DELETE' then old.question_id else new.question_id end;
@@ -356,14 +356,14 @@ begin
   end if;
   return case when tg_op = 'DELETE' then old else new end;
 end;
-$;
+$$;
 create trigger options_immutable_when_published before insert or update or delete on public.options
   for each row execute function public.prevent_published_option_changes();
 
 create or replace function public.prevent_published_section_changes()
 returns trigger language plpgsql
 set search_path = public, pg_temp
-as $
+as $$
 declare target_test uuid;
 begin
   target_test := case when tg_op = 'DELETE' then old.test_id else new.test_id end;
@@ -372,14 +372,14 @@ begin
   end if;
   return case when tg_op = 'DELETE' then old else new end;
 end;
-$;
+$$;
 create trigger test_sections_immutable_when_published before insert or update or delete on public.test_sections
   for each row execute function public.prevent_published_section_changes();
 
 create or replace function public.prevent_question_edits_during_attempts()
 returns trigger language plpgsql
 set search_path = public, pg_temp
-as $
+as $$
 begin
   if exists (
     select 1 from public.test_questions tq
@@ -393,14 +393,14 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 create trigger questions_protect_active_tests before update or delete on public.questions
   for each row execute function public.prevent_question_edits_during_attempts();
 
 create or replace function public.validate_question_publish()
 returns trigger language plpgsql
 set search_path = public, pg_temp
-as $
+as $$
 declare option_count integer;
 begin
   if new.status = 'published' then
@@ -414,14 +414,14 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 create trigger questions_validate_publish before insert or update of status on public.questions
   for each row execute function public.validate_question_publish();
 
 create or replace function public.validate_test_publish()
 returns trigger language plpgsql
 set search_path = public, pg_temp
-as $
+as $$
 begin
   if new.status = 'published' then
     if not exists (select 1 from public.test_sections where test_id = new.id) then
@@ -441,7 +441,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 create trigger tests_validate_publish before insert or update of status on public.tests
   for each row execute function public.validate_test_publish();
 
