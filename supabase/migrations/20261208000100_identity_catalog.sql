@@ -241,7 +241,7 @@ create policy activity_log_read_admin on public.activity_log
 -- Do not permit clients to insert or alter role/enrollment/audit rows directly.
 revoke all on public.profiles from anon, authenticated;
 grant select on public.profiles to authenticated;
-grant update (full_name, last_seen_at) on public.profiles to authenticated;
+grant update (full_name) on public.profiles to authenticated;
 revoke all on public.enrollments from anon, authenticated;
 grant select on public.enrollments to authenticated;
 revoke all on public.activity_log from anon, authenticated;
