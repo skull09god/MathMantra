@@ -1,10 +1,10 @@
 import { FormEvent, useEffect, useState } from 'react'
+import type { Session } from '@supabase/supabase-js'
 import { BookOpen, BrainCircuit, CalendarDays, ChartNoAxesCombined, GraduationCap, LogOut, ShieldCheck } from 'lucide-react'
 import { supabase } from './lib/supabase'
 
 type Profile = { id: string; full_name: string; role: 'student' | 'teacher' | 'admin'; is_active: boolean }
 type AuthMode = 'login' | 'signup' | 'reset' | 'new-password'
-
 const modules = [
   { icon: BookOpen, title: 'Courses & lessons', detail: 'Exam families, subjects, topics, videos and notes.' },
   { icon: CalendarDays, title: 'Live classes', detail: 'Upcoming lectures, live streams and recordings.' },
@@ -14,10 +14,10 @@ const modules = [
 ]
 
 export default function App() {
-  const [session, setSession] = useState<Awaited<ReturnType<NonNullable<typeof supabase>['auth']['getSession']>>['data']['session']>(null)
+  const [session, setSession] = useState<Session | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [authMode, setAuthMode] = useState<AuthMode>('login')
-  const [authReady, setAuthReady] = useState(false)
+  const [authReady, setAuthReady] = useState(() => !supabase)
   const [profileLoading, setProfileLoading] = useState(false)
   const [busy, setBusy] = useState(false)
   const [email, setEmail] = useState('')
@@ -27,7 +27,7 @@ export default function App() {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    if (!supabase) { setAuthReady(true); return }
+    if (!supabase) return
     let active = true
     const loadProfile = async (userId: string) => {
       setProfileLoading(true)
@@ -64,12 +64,9 @@ export default function App() {
         const { error: resultError } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
         if (resultError) throw resultError
       } else if (authMode === 'signup') {
-        const { data, error: resultError } = await supabase.auth.signUp({
-          email: email.trim(), password, options: { data: { full_name: fullName.trim() } },
-        })
+        const { data, error: resultError } = await supabase.auth.signUp({ email: email.trim(), password, options: { data: { full_name: fullName.trim() } } })
         if (resultError) throw resultError
-        if (!data.session) setNotice('Account created. Check your email to verify your address, then sign in.')
-        else setNotice('Account created successfully.')
+        setNotice(data.session ? 'Account created successfully.' : 'Account created. Check your email to verify your address, then sign in.')
       } else if (authMode === 'reset') {
         const { error: resultError } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin })
         if (resultError) throw resultError
@@ -77,7 +74,7 @@ export default function App() {
       } else {
         const { error: resultError } = await supabase.auth.updateUser({ password })
         if (resultError) throw resultError
-        setNotice('Password updated. You can continue using your account.')
+        setNotice('Password updated successfully.')
         setAuthMode('login'); setPassword('')
       }
     } catch (caught) {
@@ -104,26 +101,22 @@ export default function App() {
 
   if (session && !profile?.is_active) return <main className="auth-shell"><section className="auth-card"><span className="brand-mark"><ShieldCheck size={22}/></span><h1>Account unavailable</h1><p className="auth-description">Your profile is missing or inactive. Contact the platform administrator.</p>{error && <p className="form-error" role="alert">{error}</p>}<button className="primary-button" onClick={signOut} disabled={busy}>Sign out</button></section></main>
 
-  return <main className="auth-shell">
-    <section className="auth-card">
-      <a className="brand auth-brand" href="/"><span className="brand-mark"><GraduationCap size={21}/></span>MathMantra</a>
-      <div className="eyebrow">GOVERNMENT EXAM PREPARATION</div>
-      <h1>{authMode === 'signup' ? 'Create your account' : authMode === 'reset' ? 'Reset your password' : authMode === 'new-password' ? 'Choose a new password' : 'Welcome back'}</h1>
-      <p className="auth-description">{authMode === 'signup' ? 'Start building a consistent preparation routine.' : authMode === 'reset' ? 'We’ll send a secure password-reset link to your email.' : authMode === 'new-password' ? 'Use a strong password you have not used before.' : 'Sign in to continue your preparation.'}</p>
-      {!supabase && <div className="setup-notice" role="status"><strong>Backend not connected yet.</strong><span>Configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env.local after setting up the Supabase project. Authentication is intentionally unavailable until then.</span></div>}
-      <form onSubmit={submitAuth}>
-        {authMode === 'signup' && <label>Full name<input autoComplete="name" value={fullName} onChange={e=>setFullName(e.target.value)} minLength={2} maxLength={120} required disabled={!supabase}/></label>}
-        {authMode !== 'new-password' && <label>Email address<input type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} required disabled={!supabase}/></label>}
-        {(authMode === 'login' || authMode === 'signup' || authMode === 'new-password') && <label>{authMode === 'new-password' ? 'New password' : 'Password'}<input type="password" autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={e=>setPassword(e.target.value)} minLength={10} required disabled={!supabase}/></label>}
-        {error && <p className="form-error" role="alert">{error}</p>}
-        {notice && <p className="form-notice" role="status">{notice}</p>}
-        <button className="primary-button" type="submit" disabled={!supabase || busy}>{busy ? 'Please wait…' : authMode === 'signup' ? 'Create account' : authMode === 'reset' ? 'Send reset link' : authMode === 'new-password' ? 'Update password' : 'Sign in'}</button>
-      </form>
-      {supabase && <div className="auth-links">
-        {authMode === 'login' && <><button onClick={()=>{setAuthMode('signup');setError('');setNotice('')}}>Create an account</button><button onClick={()=>{setAuthMode('reset');setError('');setNotice('')}}>Forgot password?</button></>}
-        {authMode !== 'login' && authMode !== 'new-password' && <button onClick={()=>{setAuthMode('login');setError('');setNotice('')}}>Back to sign in</button>}
-      </div>}
-    </section>
-    <p className="auth-footnote">Your progress matters. Learn steadily, improve daily.</p>
-  </main>
+  return <main className="auth-shell"><section className="auth-card">
+    <a className="brand auth-brand" href="/"><span className="brand-mark"><GraduationCap size={21}/></span>MathMantra</a>
+    <div className="eyebrow">GOVERNMENT EXAM PREPARATION</div>
+    <h1>{authMode === 'signup' ? 'Create your account' : authMode === 'reset' ? 'Reset your password' : authMode === 'new-password' ? 'Choose a new password' : 'Welcome back'}</h1>
+    <p className="auth-description">{authMode === 'signup' ? 'Start building a consistent preparation routine.' : authMode === 'reset' ? 'We’ll send a secure password-reset link to your email.' : authMode === 'new-password' ? 'Use a strong password you have not used before.' : 'Sign in to continue your preparation.'}</p>
+    {!supabase && <div className="setup-notice" role="status"><strong>Backend not connected yet.</strong><span>Configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env.local after setting up the Supabase project. Authentication is intentionally unavailable until then.</span></div>}
+    <form onSubmit={submitAuth}>
+      {authMode === 'signup' && <label>Full name<input autoComplete="name" value={fullName} onChange={e=>setFullName(e.target.value)} minLength={2} maxLength={120} required disabled={!supabase}/></label>}
+      {authMode !== 'new-password' && <label>Email address<input type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} required disabled={!supabase}/></label>}
+      {(authMode === 'login' || authMode === 'signup' || authMode === 'new-password') && <label>{authMode === 'new-password' ? 'New password' : 'Password'}<input type="password" autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={e=>setPassword(e.target.value)} minLength={10} required disabled={!supabase}/></label>}
+      {error && <p className="form-error" role="alert">{error}</p>}{notice && <p className="form-notice" role="status">{notice}</p>}
+      <button className="primary-button" type="submit" disabled={!supabase || busy}>{busy ? 'Please wait…' : authMode === 'signup' ? 'Create account' : authMode === 'reset' ? 'Send reset link' : authMode === 'new-password' ? 'Update password' : 'Sign in'}</button>
+    </form>
+    {supabase && <div className="auth-links">
+      {authMode === 'login' && <><button onClick={()=>{setAuthMode('signup');setError('');setNotice('')}}>Create an account</button><button onClick={()=>{setAuthMode('reset');setError('');setNotice('')}}>Forgot password?</button></>}
+      {authMode !== 'login' && authMode !== 'new-password' && <button onClick={()=>{setAuthMode('login');setError('');setNotice('')}}>Back to sign in</button>}
+    </div>}
+  </section><p className="auth-footnote">Your progress matters. Learn steadily, improve daily.</p></main>
 }
