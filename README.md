@@ -4,7 +4,7 @@ A mobile-first coaching platform for government-exam preparation.
 
 ## Current status
 
-Phase 0 foundation is in progress. The current commit contains the React/TypeScript/Vite starter, responsive foundation screen, Supabase client bootstrap, architecture notes and free-tier constraints. Authentication, database migrations, seed data and product workflows are not yet implemented.
+Phase 0 foundation is in progress. The repository contains a React/TypeScript/Vite starter, responsive foundation screen, Supabase browser-client bootstrap, a first identity/catalog migration, architecture and free-tier notes, a security test matrix, and GitHub Actions CI. The application is not production-ready. Authentication screens, remaining schema, complete seed data, content management and exam workflows are still being implemented.
 
 ## Stack
 
@@ -15,17 +15,20 @@ Phase 0 foundation is in progress. The current commit contains the React/TypeScr
 
 ## Local development
 
-Requirements: Node.js 22+, npm, and Docker (for local Supabase).
+Requirements: Node.js 22+, npm, Docker and Supabase CLI.
 
-1. Copy .env.example to .env.local and add the local Supabase URL and anon key when Supabase is configured.
+1. Copy .env.example to .env.local.
 2. Run npm install.
-3. Run npm run dev.
-4. Run npm run typecheck, npm run lint, npm test and npm run build.
+3. Run npx supabase start to start local Supabase.
+4. Run npx supabase db reset to apply migrations and seed data (seed data is still being built).
+5. Add the local Supabase URL and anon key to .env.local.
+6. Run npm run dev.
+7. Run npm run typecheck, npm run lint, npm test and npm run build.
 
-Local Supabase migrations and seed data will be added in the database foundation phase. Do not connect a production Supabase project until RLS policies and security tests are complete.
+Do not connect a production Supabase project until RLS policies and security tests are complete.
 
 ## Security
 
 The browser must only use the publishable/anon key. Never commit a service-role key, JWT secret, database password or other secret. Authorization is enforced by database RLS and trusted database functions.
 
-See docs/architecture.md, docs/free-tier-limits.md and docs/adr/.
+See docs/architecture.md, docs/free-tier-limits.md, docs/security-test-matrix.md and docs/adr/.
