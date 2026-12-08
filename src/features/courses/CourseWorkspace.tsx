@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import CourseContentWorkspace from './CourseContentWorkspace'
 
 type Role = 'student' | 'teacher' | 'admin'
 type Course = { id: string; title: string; slug: string; exam_family: string; description: string; status: 'draft' | 'published' | 'archived'; created_by: string; created_at: string }
@@ -16,6 +17,7 @@ export default function CourseWorkspace({ client, userId, role, onEnrollmentChan
   const [courses, setCourses] = useState<Course[]>([])
   const [enrollments, setEnrollments] = useState<Enrollment[]>([])
   const [users, setUsers] = useState<UserProfile[]>([])
+  const [selectedCourse, setSelectedCourse] = useState<Course | null>(null)
   const [loading, setLoading] = useState(true)
   const [busyId, setBusyId] = useState('')
   const [error, setError] = useState('')
@@ -102,6 +104,8 @@ export default function CourseWorkspace({ client, userId, role, onEnrollmentChan
 
   const enrolledIds = new Set(enrollments.filter(item => item.status === 'active').map(item => item.course_id))
 
+  if (selectedCourse) return <CourseContentWorkspace client={client} course={selectedCourse} role={role} userId={userId} onBack={() => setSelectedCourse(null)}/>
+
   return <section className="workspace-section" aria-labelledby="courses-heading">
     <div className="workspace-heading">
       <div><div className="eyebrow">{role === 'student' ? 'COURSE CATALOG' : role === 'teacher' ? 'TEACHER TOOLS' : 'ADMINISTRATION'}</div><h2 id="courses-heading">{role === 'student' ? 'Explore your courses' : 'Course management'}</h2></div>
@@ -127,9 +131,11 @@ export default function CourseWorkspace({ client, userId, role, onEnrollmentChan
         <h3>{course.title}</h3><p>{course.description || 'Course details will be added by the teaching team.'}</p>
         <div className="course-card-bottom">
           {role === 'student'
-            ? <button className={enrolledIds.has(course.id) ? 'secondary-button' : 'primary-button compact-button'} type="button" onClick={()=>void enroll(course)} disabled={enrolledIds.has(course.id) || busyId === course.id}>{busyId === course.id ? 'Enrolling…' : enrolledIds.has(course.id) ? 'Enrolled' : 'Enroll now'}</button>
+            ? enrolledIds.has(course.id)
+              ? <button className="primary-button compact-button" type="button" onClick={()=>setSelectedCourse(course)}>Open course</button>
+              : <button className="primary-button compact-button" type="button" onClick={()=>void enroll(course)} disabled={busyId === course.id}>{busyId === course.id ? 'Enrolling…' : 'Enroll now'}</button>
             : (role === 'admin' || course.created_by === userId)
-              ? <button className="secondary-button" type="button" onClick={()=>void changeCourseStatus(course)} disabled={busyId === course.id}>{busyId === course.id ? 'Saving…' : course.status === 'published' ? 'Unpublish course' : 'Publish course'}</button>
+              ? <div className="course-staff-actions"><button className="primary-button compact-button" type="button" onClick={()=>setSelectedCourse(course)}>Manage content</button><button className="secondary-button" type="button" onClick={()=>void changeCourseStatus(course)} disabled={busyId === course.id}>{busyId === course.id ? 'Saving…' : course.status === 'published' ? 'Unpublish' : 'Publish'}</button></div>
               : <span className="read-only-label">Managed by another teacher</span>}
         </div>
       </article>)}
