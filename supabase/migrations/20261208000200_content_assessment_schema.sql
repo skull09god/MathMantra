@@ -113,19 +113,21 @@ create table public.test_sections (
   name text not null,
   position integer not null default 0,
   duration_minutes integer check (duration_minutes is null or duration_minutes between 1 and 600),
-  unique (test_id, position)
+  unique (test_id, position),
+  unique (id, test_id)
 );
 
 create table public.test_questions (
   id uuid primary key default gen_random_uuid(),
   test_id uuid not null references public.tests(id) on delete cascade,
-  section_id uuid not null references public.test_sections(id) on delete cascade,
+  section_id uuid not null,
   question_id uuid not null references public.questions(id) on delete restrict,
   position integer not null default 0,
   marks_override_centi integer check (marks_override_centi is null or marks_override_centi between 0 and 100000),
   negative_override_centi integer check (negative_override_centi is null or negative_override_centi between 0 and 100000),
   unique (test_id, question_id),
-  unique (section_id, position)
+  unique (section_id, position),
+  foreign key (section_id, test_id) references public.test_sections(id, test_id) on delete cascade
 );
 
 create table public.attempts (
@@ -215,9 +217,102 @@ $$;
 create or replace function public.owns_question(target_question uuid)
 returns boolean language sql stable security definer
 set search_path = public, pg_temp
-as $$
+as $
   select exists (select 1 from public.questions q where q.id = target_question and public.owns_topic(q.topic_id))
-$$;
+$;
+
+create or replace function public.can_view_question_image(target_question uuid)
+returns boolean language sql stable security definer
+set search_path = public, pg_temp
+as $
+  select public.owns_question(target_question) or exists (
+    select 1 from public.questions q
+    join public.topics t on t.id = q.topic_id
+    join public.subjects s on s.id = t.subject_id
+    join public.courses c on c.id = s.course_id
+    join public.enrollments e on e.course_id = c.id
+    join public.test_questions tq on tq.question_id = q.id
+    join public.tests te on te.id = tq.test_id
+    where q.id = target_question and q.status = 'published'
+      and t.status = 'published' and s.status = 'published' and c.status = 'published'
+      and te.status = 'published' and e.user_id = auth.uid() and e.status = 'active'
+  )
+$;
+
+create or replace function public.enforce_created_by()
+returns trigger language plpgsql
+set search_path = public, pg_temp
+as $
+begin
+  if tg_op = 'INSERT' then
+    if auth.uid() is not null then new.created_by := auth.uid(); end if;
+  else
+    new.created_by := old.created_by;
+  end if;
+  return new;
+end;
+$;
+
+create trigger videos_created_by before insert or update on public.videos
+  for each row execute function public.enforce_created_by();
+create trigger live_sessions_created_by before insert or update on public.live_sessions
+  for each row execute function public.enforce_created_by();
+create trigger resources_created_by before insert or update on public.resources
+  for each row execute function public.enforce_created_by();
+create trigger questions_created_by before insert or update on public.questions
+  for each row execute function public.enforce_created_by();
+create trigger tests_created_by before insert or update on public.tests
+  for each row execute function public.enforce_created_by();
+create trigger announcements_created_by before insert or update on public.announcements
+  for each row execute function public.enforce_created_by();
+
+create or replace function public.validate_question_publish()
+returns trigger language plpgsql
+set search_path = public, pg_temp
+as $
+declare option_count integer;
+begin
+  if new.status = 'published' then
+    select count(*) into option_count from public.options where question_id = new.id;
+    if option_count < 2 or option_count > 5 then
+      raise exception 'A published question must have between 2 and 5 options';
+    end if;
+    if not exists (select 1 from public.question_keys where question_id = new.id) then
+      raise exception 'A published question must have a correct answer key';
+    end if;
+  end if;
+  return new;
+end;
+$;
+create trigger questions_validate_publish before insert or update of status on public.questions
+  for each row execute function public.validate_question_publish();
+
+create or replace function public.validate_test_publish()
+returns trigger language plpgsql
+set search_path = public, pg_temp
+as $
+begin
+  if new.status = 'published' then
+    if not exists (select 1 from public.test_sections where test_id = new.id) then
+      raise exception 'A published test must contain at least one section';
+    end if;
+    if not exists (select 1 from public.test_questions where test_id = new.id) then
+      raise exception 'A published test must contain at least one question';
+    end if;
+    if exists (
+      select 1 from public.test_questions tq
+      join public.questions q on q.id = tq.question_id
+      left join public.question_keys k on k.question_id = q.id
+      where tq.test_id = new.id and (q.status <> 'published' or k.question_id is null)
+    ) then
+      raise exception 'Every test question must be published and have an answer key';
+    end if;
+  end if;
+  return new;
+end;
+$;
+create trigger tests_validate_publish before insert or update of status on public.tests
+  for each row execute function public.validate_test_publish();
 
 alter table public.videos enable row level security;
 alter table public.live_sessions enable row level security;
@@ -309,7 +404,7 @@ create policy course_resources_delete on storage.objects for delete to authentic
   using (bucket_id = 'course-resources' and public.owns_topic((storage.foldername(name))[1]::uuid));
 
 create policy question_images_read on storage.objects for select to authenticated
-  using (bucket_id = 'question-images' and public.can_view_topic((storage.foldername(name))[1]::uuid));
+  using (bucket_id = 'question-images' and public.can_view_question_image((storage.foldername(name))[2]::uuid));
 create policy question_images_insert on storage.objects for insert to authenticated
   with check (bucket_id = 'question-images' and public.owns_topic((storage.foldername(name))[1]::uuid));
 create policy question_images_delete on storage.objects for delete to authenticated
@@ -320,4 +415,19 @@ grant select, insert, update, delete on public.questions, public.options, public
 grant select, insert, update, delete on public.tests, public.test_sections, public.test_questions to authenticated;
 grant select on public.import_batches, public.attempts, public.attempt_answers to authenticated;
 grant select, insert on public.import_batches to authenticated;
+
+revoke all on function public.owns_topic(uuid) from public, anon;
+revoke all on function public.can_view_topic(uuid) from public, anon;
+revoke all on function public.can_manage_test(uuid) from public, anon;
+revoke all on function public.owns_question(uuid) from public, anon;
+revoke all on function public.can_view_question_image(uuid) from public, anon;
+grant execute on function public.owns_topic(uuid) to authenticated;
+grant execute on function public.can_view_topic(uuid) to authenticated;
+grant execute on function public.can_manage_test(uuid) to authenticated;
+grant execute on function public.owns_question(uuid) to authenticated;
+grant execute on function public.can_view_question_image(uuid) to authenticated;
+
+revoke all on function public.enforce_created_by() from public, anon, authenticated;
+revoke all on function public.validate_question_publish() from public, anon, authenticated;
+revoke all on function public.validate_test_publish() from public, anon, authenticated;
 grant select, insert, update, delete on public.announcements to authenticated;
