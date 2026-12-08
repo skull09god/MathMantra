@@ -320,7 +320,7 @@ async function main() {
   }
 
   const pdfPath = videoTopic.id + '/percentages-demo-notes.pdf'
-  const pdf = createPdf(['MathMantra — Percentages', 'Demo notes file. Replace this with your own teaching material.'])
+  const pdf = createPdf(['MathMantra - Percentages', 'Demo notes file. Replace this with your own teaching material.'])
   const { error: uploadError } = await db.storage.from('course-resources').upload(pdfPath, pdf, { contentType: 'application/pdf', upsert: true })
   if (uploadError) throw uploadError
   const { data: resourceExists, error: resourceFindError } = await db.from('resources').select('id').eq('file_path', pdfPath).maybeSingle()
