@@ -7,7 +7,7 @@ type Course = { id: string; title: string; description: string; created_by: stri
 type Subject = { id: string; course_id: string; title: string; slug: string; description: string; status: string; position: number }
 type Topic = { id: string; subject_id: string; title: string; slug: string; description: string; status: string; position: number }
 type Video = { id: string; title: string; youtube_id: string; status: string }
-type LiveSession = { id: string; title: string; scheduled_at: string; youtube_id: string; recording_youtube_id: string | null; status: 'scheduled' | 'live' | 'ended' | 'cancelled' }
+type LiveSession = { id: string; title: string; scheduled_at: string; google_meet_url: string | null; youtube_id: string | null; recording_youtube_id: string | null; status: 'scheduled' | 'live' | 'ended' | 'cancelled' }
 type Resource = { id: string; title: string; file_path: string; size_bytes: number }
 type Announcement = { id: string; title: string; body: string; created_at: string }
 
@@ -50,6 +50,8 @@ export default function CourseContentWorkspace({ client, course, role, userId, o
   const [videoUrl, setVideoUrl] = useState('')
   const [sessionTitle, setSessionTitle] = useState('')
   const [sessionUrl, setSessionUrl] = useState('')
+  const [meetUrl, setMeetUrl] = useState('')
+  const [recordingUrl, setRecordingUrl] = useState('')
   const [sessionTime, setSessionTime] = useState('')
   const [pdfFile, setPdfFile] = useState<File | null>(null)
   const [announcementTitle, setAnnouncementTitle] = useState('')
@@ -85,7 +87,7 @@ export default function CourseContentWorkspace({ client, course, role, userId, o
     if (!activeTopicId) { setTopicVideos([]); setSessions([]); setResources([]); return }
     const [videoResult, sessionResult, resourceResult] = await Promise.all([
       client.from('videos').select('id,title,youtube_id,status').eq('topic_id', activeTopicId).order('created_at', { ascending: false }),
-      client.from('live_sessions').select('id,title,scheduled_at,youtube_id,recording_youtube_id,status').eq('topic_id', activeTopicId).order('scheduled_at', { ascending: false }),
+      client.from('live_sessions').select('id,title,scheduled_at,google_meet_url,youtube_id,recording_youtube_id,status').eq('topic_id', activeTopicId).order('scheduled_at', { ascending: false }),
       client.from('resources').select('id,title,file_path,size_bytes').eq('topic_id', activeTopicId).order('created_at', { ascending: false }),
     ])
     if (videoResult.error) setError(videoResult.error.message); else setTopicVideos((videoResult.data ?? []) as Video[])
@@ -155,17 +157,20 @@ export default function CourseContentWorkspace({ client, course, role, userId, o
   async function createSession(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!canManage || !activeTopic) return
-    const id = youtubeId(sessionUrl)
-    if (!id) { setError('Enter a valid YouTube live-stream URL or video ID.'); return }
+    const id = sessionUrl.trim() ? youtubeId(sessionUrl) : null
+    const meet = meetUrl.trim()
+    if (sessionUrl.trim() && !id) { setError('Enter a valid YouTube live-stream URL or video ID.'); return }
+    if (meet && (!/^https:\/\/(meet\.google\.com|www\.meet\.google\.com)\/[A-Za-z0-9-]+(?:[?#].*)?$/.test(meet))) { setError('Enter a valid Google Meet link (https://meet.google.com/...).'); return }
+    if (!id && !meet) { setError('Add a Google Meet link, a YouTube livestream, or both.'); return }
     const scheduledAt = new Date(sessionTime)
     if (!sessionTime || Number.isNaN(scheduledAt.getTime())) { setError('Choose a valid class date and time.'); return }
     setBusy(true); setError(''); setNotice('')
     const { error: actionError } = await client.from('live_sessions').insert({
       topic_id: activeTopic.id, title: sessionTitle.trim(), scheduled_at: scheduledAt.toISOString(),
-      youtube_id: id, status: 'scheduled', created_by: userId,
+      google_meet_url: meet || null, youtube_id: id, status: 'scheduled', created_by: userId,
     })
     if (actionError) setError(actionError.message)
-    else { setSessionTitle(''); setSessionUrl(''); setSessionTime(''); setNotice('Live session scheduled.'); await refreshTopicContent() }
+    else { setSessionTitle(''); setSessionUrl(''); setMeetUrl(''); setSessionTime(''); setNotice('Live class scheduled. Students enrolled in this course can see it.'); await refreshTopicContent() }
     setBusy(false)
   }
 
@@ -175,6 +180,16 @@ export default function CourseContentWorkspace({ client, course, role, userId, o
     const { error: actionError } = await client.from('live_sessions').update({ status }).eq('id', session.id)
     if (actionError) setError(actionError.message)
     else { setNotice('Session status updated.'); await refreshTopicContent() }
+    setBusy(false)
+  }
+
+  async function saveRecording(session: LiveSession) {
+    const id = youtubeId(recordingUrl)
+    if (!id) { setError('Enter a valid YouTube recording URL or video ID.'); return }
+    setBusy(true); setError(''); setNotice('')
+    const { error: actionError } = await client.from('live_sessions').update({ recording_youtube_id: id }).eq('id', session.id)
+    if (actionError) setError(actionError.message)
+    else { setRecordingUrl(''); setNotice('Class recording saved.'); await refreshTopicContent() }
     setBusy(false)
   }
 
@@ -259,9 +274,11 @@ export default function CourseContentWorkspace({ client, course, role, userId, o
             </form>
             <form className="course-create-form" onSubmit={createSession}>
               <h3>Schedule live class</h3><label>Class title<input value={sessionTitle} onChange={e=>setSessionTitle(e.target.value)} required maxLength={180}/></label>
-              <label>YouTube live URL or video ID<input value={sessionUrl} onChange={e=>setSessionUrl(e.target.value)} required placeholder="YouTube stream URL"/></label>
+              <label>Google Meet link (optional)<input type="url" value={meetUrl} onChange={e=>setMeetUrl(e.target.value)} placeholder="https://meet.google.com/abc-defg-hij"/></label>
+              <label>YouTube livestream URL or ID (optional)<input value={sessionUrl} onChange={e=>setSessionUrl(e.target.value)} placeholder="YouTube stream URL or video ID"/></label>
               <label>Date and time<input type="datetime-local" value={sessionTime} onChange={e=>setSessionTime(e.target.value)} required/></label>
-              <button className="primary-button compact-button" disabled={busy || !sessionTitle.trim() || !sessionUrl.trim() || !sessionTime}>Schedule class</button>
+              <span className="muted-copy">Add a Meet link for interactive classes, a YouTube stream for broadcast classes, or both.</span>
+              <button className="primary-button compact-button" disabled={busy || !sessionTitle.trim() || (!meetUrl.trim() && !sessionUrl.trim()) || !sessionTime}>Schedule class</button>
             </form>
             <form className="course-create-form" onSubmit={uploadPdf}>
               <h3>Upload PDF notes</h3><label>PDF file<input type="file" accept="application/pdf,.pdf" onChange={e=>setPdfFile(e.target.files?.[0] ?? null)} required/></label>
@@ -275,7 +292,14 @@ export default function CourseContentWorkspace({ client, course, role, userId, o
           </div>
 
           <div className="content-list-section"><h3>Live classes</h3>
-            {sessions.length===0 ? <p className="muted-copy">No live classes scheduled.</p> : <div className="session-list">{sessions.map(session=><article className="session-card" key={session.id}><div><strong>{session.title}</strong><span>{new Date(session.scheduled_at).toLocaleString()} · {session.status}</span></div>{(session.status==='live'||session.status==='ended') && <div className="video-frame session-video"><iframe src={'https://www.youtube-nocookie.com/embed/'+(session.recording_youtube_id || session.youtube_id)} title={session.title} loading="lazy" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowFullScreen/></div>}{canManage && <div className="session-actions">{session.status==='scheduled' && <button className="secondary-button" type="button" disabled={busy} onClick={()=>void changeSessionStatus(session,'live')}>Start class</button>}{session.status==='live' && <button className="secondary-button" type="button" disabled={busy} onClick={()=>void changeSessionStatus(session,'ended')}>End class</button>}{session.status==='cancelled' && <button className="secondary-button" type="button" disabled={busy} onClick={()=>void changeSessionStatus(session,'scheduled')}>Reopen</button>}</div>}</article>)}</div>}
+            {sessions.length===0 ? <p className="muted-copy">No live classes scheduled.</p> : <div className="session-list">{sessions.map(session=><article className="session-card" key={session.id}><div><strong>{session.title}</strong><span>{new Date(session.scheduled_at).toLocaleString()} · {session.status}</span></div>
+              {(session.status==='scheduled'||session.status==='live') && session.google_meet_url && <a className="primary-button compact-button" href={session.google_meet_url} target="_blank" rel="noreferrer">Join Google Meet</a>}
+              {session.status==='scheduled' && <p className="muted-copy">Upcoming class · Join link is available when the teacher starts the meeting.</p>}
+              {session.status==='live' && session.youtube_id && <div className="video-frame session-video"><iframe src={'https://www.youtube-nocookie.com/embed/'+session.youtube_id} title={session.title+' livestream'} loading="lazy" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowFullScreen/></div>}
+              {session.status==='ended' && session.recording_youtube_id && <div className="video-frame session-video"><iframe src={'https://www.youtube-nocookie.com/embed/'+session.recording_youtube_id} title={session.title+' recording'} loading="lazy" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowFullScreen/></div>}
+              {canManage && <div className="session-actions">{session.status==='scheduled' && <button className="secondary-button" type="button" disabled={busy} onClick={()=>void changeSessionStatus(session,'live')}>Start class</button>}{session.status==='live' && <button className="secondary-button" type="button" disabled={busy} onClick={()=>void changeSessionStatus(session,'ended')}>End class</button>}{session.status==='cancelled' && <button className="secondary-button" type="button" disabled={busy} onClick={()=>void changeSessionStatus(session,'scheduled')}>Reopen</button>}</div>}
+              {canManage && session.status==='ended' && <div className="session-actions"><input aria-label="YouTube recording URL" value={recordingUrl} onChange={e=>setRecordingUrl(e.target.value)} placeholder="YouTube recording URL or ID"/><button className="secondary-button" type="button" disabled={busy||!recordingUrl.trim()} onClick={()=>void saveRecording(session)}>Save recording</button></div>}
+            </article>)}</div>}
           </div>
 
           <div className="content-list-section"><h3>PDF notes</h3>
