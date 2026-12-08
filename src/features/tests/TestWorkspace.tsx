@@ -32,6 +32,7 @@ export default function TestWorkspace({ client, refreshKey }: Props) {
   const [marked, setMarked] = useState<Record<string, boolean>>({})
   const [secondsLeft, setSecondsLeft] = useState(0)
   const submitting = useRef(false)
+  const autoSubmitAttempted = useRef(false)
 
   const loadTests = useCallback(async () => {
     setLoading(true); setError('')
@@ -75,15 +76,15 @@ export default function TestWorkspace({ client, refreshKey }: Props) {
     const updateClock = () => {
       const remaining = Math.max(0, Math.ceil((new Date(attempt.expires_at).getTime() - Date.now()) / 1000))
       setSecondsLeft(remaining)
-      if (remaining === 0 && !submitting.current) void submitAttempt()
+      if (remaining === 0 && !submitting.current && !autoSubmitAttempted.current) { autoSubmitAttempted.current = true; void submitAttempt() }
     }
-    updateClock()
+    const initial = window.setTimeout(updateClock, 0)
     const timer = window.setInterval(updateClock, 1000)
-    return () => window.clearInterval(timer)
+    return () => { window.clearTimeout(initial); window.clearInterval(timer) }
   }, [attempt, result, submitAttempt])
 
   async function startTest(test: TestRow) {
-    setBusy(true); setError(''); setNotice(''); setReview(null); setResult(null); submitting.current = false
+    setBusy(true); setError(''); setNotice(''); setReview(null); setResult(null); submitting.current = false; autoSubmitAttempted.current = false
     const { data, error: startError } = await client.rpc('start_test', { p_test_id: test.id })
     if (startError) setError(startError.message)
     else {
@@ -138,7 +139,7 @@ export default function TestWorkspace({ client, refreshKey }: Props) {
   }
 
   function leaveAttempt() {
-    setAttempt(null); setResult(null); setReview(null); setNotice(''); setError(''); submitting.current = false
+    setAttempt(null); setResult(null); setReview(null); setNotice(''); setError(''); submitting.current = false; autoSubmitAttempted.current = false
     void loadTests()
   }
 
