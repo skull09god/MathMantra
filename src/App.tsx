@@ -105,7 +105,7 @@ export default function App() {
     <section className="module-section"><div className="section-heading"><div><div className="eyebrow">WORKSPACE MODULES</div><h2>Your learning journey, in one place</h2></div></div><div className="module-grid">{modules.map(({icon: Icon,title,detail})=><article className="module-card" key={title}><span className="module-icon"><Icon size={21}/></span><h3>{title}</h3><p>{detail}</p><span className="module-state">Not enabled yet</span></article>)}</div></section>
     <CourseWorkspace client={supabase} userId={session.user.id} role={profile.role} onEnrollmentChanged={() => setWorkspaceRefreshKey(value => value + 1)}/>
     {profile.role === 'student' && <TestWorkspace client={supabase} refreshKey={workspaceRefreshKey}/>}
-    {profile.role === 'admin' && <AdminDashboard client={supabase}/ >}
+    {profile.role === 'admin' && <AdminDashboard client={supabase}/>}
   </main>
 
   if (session && !profile?.is_active) return <main className="auth-shell"><section className="auth-card"><span className="brand-mark"><ShieldCheck size={22}/></span><h1>Account unavailable</h1><p className="auth-description">Your profile is missing or inactive. Contact the platform administrator.</p>{error && <p className="form-error" role="alert">{error}</p>}<button className="primary-button" onClick={signOut} disabled={busy}>Sign out</button></section></main>
