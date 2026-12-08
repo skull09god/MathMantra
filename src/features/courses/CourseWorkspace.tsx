@@ -128,7 +128,9 @@ export default function CourseWorkspace({ client, userId, role }: Props) {
         <div className="course-card-bottom">
           {role === 'student'
             ? <button className={enrolledIds.has(course.id) ? 'secondary-button' : 'primary-button compact-button'} type="button" onClick={()=>void enroll(course)} disabled={enrolledIds.has(course.id) || busyId === course.id}>{busyId === course.id ? 'Enrolling…' : enrolledIds.has(course.id) ? 'Enrolled' : 'Enroll now'}</button>
-            : <button className="secondary-button" type="button" onClick={()=>void changeCourseStatus(course)} disabled={busyId === course.id}>{busyId === course.id ? 'Saving…' : course.status === 'published' ? 'Unpublish course' : 'Publish course'}</button>}
+            : (role === 'admin' || course.created_by === userId)
+              ? <button className="secondary-button" type="button" onClick={()=>void changeCourseStatus(course)} disabled={busyId === course.id}>{busyId === course.id ? 'Saving…' : course.status === 'published' ? 'Unpublish course' : 'Publish course'}</button>
+              : <span className="read-only-label">Managed by another teacher</span>}
         </div>
       </article>)}
     </div>}
