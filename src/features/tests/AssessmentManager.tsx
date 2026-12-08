@@ -84,6 +84,12 @@ export default function AssessmentManager({ client, courseId, topics, userId }: 
       setError(optionsError.message); setBusy(false); return
     }
     const correct = options.find(option => option.label === correctLabel)
+    if (!correct) {
+      await client.from('questions').delete().eq('id', question.id)
+      setError('Could not resolve the selected correct answer option.')
+      setBusy(false)
+      return
+    }
     const { error: keyError } = await client.from('question_keys').insert({ question_id: question.id, correct_option_id: correct.id })
     if (keyError) {
       await client.from('questions').delete().eq('id', question.id)
@@ -177,7 +183,7 @@ export default function AssessmentManager({ client, courseId, topics, userId }: 
 
     <div className="question-bank-panel">
       <div className="workspace-heading"><div><h3>Published questions ({questions.length})</h3></div><select value={filterTopicId} onChange={e=>setFilterTopicId(e.target.value)}><option value="all">All topics</option>{topics.map(topic=><option key={topic.id} value={topic.id}>{topic.title}</option>)}</select></div>
-      {loading ? <p className="muted-copy">Loading question bank…</p> : visibleQuestions.length===0 ? <p className="muted-copy">No questions available for this filter.</p> : <><div className="question-bank-toolbar"><span>{selectedQuestionIds.length} selected for a test</span><button className="tiny-action" type="button" onClick={toggleAllVisible}>{visibleQuestions.every(question=>selectedQuestionIds.includes(question.id))?'Clear visible':'Select visible'}</button></div><div className="question-bank-list">{visibleQuestions.map((question,index)=><label className="question-bank-row" key={question.id}><input type="checkbox" checked={selectedQuestionIds.includes(question.id)} onChange={()=>toggleQuestion(question.id)}/><span><strong>{question.stem}</strong><small>{topics.find(topic=>topic.id===question.topic_id)?.title} · {question.difficulty}</small></span></label>)}</div></>}
+      {loading ? <p className="muted-copy">Loading question bank…</p> : visibleQuestions.length===0 ? <p className="muted-copy">No questions available for this filter.</p> : <><div className="question-bank-toolbar"><span>{selectedQuestionIds.length} selected for a test</span><button className="tiny-action" type="button" onClick={toggleAllVisible}>{visibleQuestions.every(question=>selectedQuestionIds.includes(question.id))?'Clear visible':'Select visible'}</button></div><div className="question-bank-list">{visibleQuestions.map(question=><label className="question-bank-row" key={question.id}><input type="checkbox" checked={selectedQuestionIds.includes(question.id)} onChange={()=>toggleQuestion(question.id)}/><span><strong>{question.stem}</strong><small>{topics.find(topic=>topic.id===question.topic_id)?.title} · {question.difficulty}</small></span></label>)}</div></>}
     </div>
 
     <form className="course-create-form test-builder-form" onSubmit={createTest}>
