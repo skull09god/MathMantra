@@ -36,13 +36,19 @@ async function main() {
   if (hiddenKeysError) throw hiddenKeysError
   assert(hiddenKeys.length === 0, 'student cannot read answer keys directly')
 
-  const { data: publishedCourses, error: coursesError } = await student.client.from('courses').select('id,title').eq('status', 'published')
+  const { data: publishedCourses, error: coursesError } = await student.client.from('courses').select('id,title,slug').eq('status', 'published')
   if (coursesError) throw coursesError
   assert(publishedCourses.some(course => course.slug === 'ssc-cgl-foundation') || publishedCourses.some(course => course.title === 'SSC CGL Foundation'), 'student can see published course catalog')
 
   const { data: enrollments, error: enrollmentsError } = await student.client.from('enrollments').select('course_id,status').eq('user_id', student.user.id)
   if (enrollmentsError) throw enrollmentsError
   assert(enrollments.some(row => row.status === 'active'), 'student can read own enrollment')
+  const { data: hiddenEnrollments, error: hiddenEnrollmentsError } = await student.client.from('enrollments').select('id').eq('user_id', teacher.user.id)
+  if (hiddenEnrollmentsError) throw hiddenEnrollmentsError
+  assert(hiddenEnrollments.length === 0, 'student cannot read another users enrollment')
+  const { data: enrollmentRpc, error: enrollmentRpcError } = await student.client.rpc('enroll_in_course', { target_course: publishedCourses[0].id })
+  if (enrollmentRpcError) throw enrollmentRpcError
+  assert(enrollmentRpc.status === 'active', 'student enrollment is created or reactivated through the trusted RPC')
 
   const { data: tests, error: testsError } = await student.client.from('tests').select('id,title,duration_minutes').eq('status', 'published')
   if (testsError) throw testsError
@@ -109,6 +115,17 @@ async function main() {
   const { data: signed, error: signedError } = await student.client.storage.from('course-resources').createSignedUrl(resources[0].file_path, 60)
   if (signedError) throw signedError
   assert(Boolean(signed.signedUrl), 'student can obtain a time-limited URL for enrolled course PDF')
+
+  const { data: testTwo, error: testTwoError } = await adminDb.from('tests').select('id').eq('title', 'SSC CGL Quant Practice 01').single()
+  if (testTwoError) throw testTwoError
+  const concurrentStarts = await Promise.all([
+    student.client.rpc('start_test', { p_test_id: testTwo.id }),
+    student.client.rpc('start_test', { p_test_id: testTwo.id }),
+  ])
+  for (const response of concurrentStarts) if (response.error) throw response.error
+  assert(concurrentStarts[0].data.attempt_id === concurrentStarts[1].data.attempt_id, 'concurrent starts create only one active attempt')
+  const { error: secondSubmitError } = await student.client.rpc('submit_test', { p_attempt_id: concurrentStarts[0].data.attempt_id })
+  if (secondSubmitError) throw secondSubmitError
 
   const { data: teacherDraft, error: createDraftError } = await teacher.client.from('courses').insert({
     title: 'Teacher-owned draft', slug: 'teacher-owned-draft', exam_family: 'SSC',
