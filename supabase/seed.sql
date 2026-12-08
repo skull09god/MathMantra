@@ -1,0 +1,3 @@
+-- Demo fixtures are created through the local Supabase Auth admin API.
+-- Run: npm run seed:local after supabase start and supabase db reset.
+-- The service-role key is read only from the local CLI environment and is never placed in VITE_ variables.
