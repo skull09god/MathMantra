@@ -49,7 +49,10 @@ function formatNumber(value) {
 }
 function makeOptions(answer, index, textMode = false) {
   let values
-  if (textMode) values = [answer, shiftWord(answer, 2), [...answer].reverse().join(''), shiftWord(answer, -1)]
+  if (textMode && answer.includes('/')) {
+    const [numerator, denominator] = answer.split('/').map(Number)
+    values = [answer, (numerator + 1) + '/' + denominator, numerator + '/' + (denominator + 1), Math.max(1, numerator - 1) + '/' + denominator]
+  } else if (textMode) values = [answer, shiftWord(answer, 2), [...answer].reverse().join(''), shiftWord(answer, -1)]
   else {
     const n = Number(answer)
     values = [n, n + 3 + (index % 5), Math.max(0, n - 4 - (index % 4)), n + 9 + (index % 7)]
@@ -82,8 +85,8 @@ function buildQuestion(topic, index) {
     const multiplier = 3 + (index % 8)
     const total = (a + b) * multiplier
     answer = formatNumber(a * multiplier)
-    stem = 'Two quantities are in the ratio ' + a + ':' + b + '. If their sum is ' + total + ', what is the smaller quantity?'
-    explanation = 'Total parts = ' + (a + b) + '. One part = ' + total + ' / ' + (a + b) + ' = ' + multiplier + '. Smaller quantity = ' + a + ' × ' + multiplier + ' = ' + answer + '.'
+    stem = 'Two quantities are in the ratio ' + a + ':' + b + '. If their sum is ' + total + ', what is the first quantity?'
+    explanation = 'Total parts = ' + (a + b) + '. One part = ' + total + ' / ' + (a + b) + ' = ' + multiplier + '. First quantity = ' + a + ' × ' + multiplier + ' = ' + answer + '.'
   } else if (topic.kind === 'interest') {
     const principal = 1000 + (index % 12) * 500
     const rate = 5 + (index % 6)
@@ -338,10 +341,14 @@ async function main() {
   console.log('Course: SSC CGL Foundation')
   console.log('Questions: ' + questionMap.size + ' (200 expected)')
   console.log('Tests: SSC CGL Mock Test 01; SSC CGL Quant Practice 01')
-  console.log('Student: student@mathmantra.local / ' + demoPassword)
-  console.log('Teacher: teacher@mathmantra.local / ' + demoPassword)
-  console.log('Admin: admin@mathmantra.local / ' + demoPassword)
-  console.log('These demo credentials are for local development only. Never use them in a public deployment.')
+  if (process.env.CI !== 'true') {
+    console.log('Student: student@mathmantra.local / ' + demoPassword)
+    console.log('Teacher: teacher@mathmantra.local / ' + demoPassword)
+    console.log('Admin: admin@mathmantra.local / ' + demoPassword)
+    console.log('These demo credentials are for local development only. Never use them in a public deployment.')
+  } else {
+    console.log('Demo users seeded for local integration tests; credentials are intentionally omitted from CI logs.')
+  }
 }
 
 main().catch(error => { console.error(error); process.exitCode = 1 })
