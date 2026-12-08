@@ -53,7 +53,9 @@ export default function AssessmentManager({ client, courseId, topics, userId }: 
   }, [refresh])
 
   useEffect(() => {
-    if (topics.length && !topics.some(topic => topic.id === questionTopicId)) setQuestionTopicId(topics[0].id)
+    if (!topics.length || topics.some(topic => topic.id === questionTopicId)) return
+    const timer = window.setTimeout(() => setQuestionTopicId(topics[0].id), 0)
+    return () => window.clearTimeout(timer)
   }, [topics, questionTopicId])
 
   const visibleQuestions = useMemo(
