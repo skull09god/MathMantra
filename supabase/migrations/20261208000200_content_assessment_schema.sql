@@ -286,9 +286,17 @@ create or replace function public.validate_test_question_scope()
 returns trigger language plpgsql
 set search_path = public, pg_temp
 as $$
-declare question_course uuid;
-declare test_course uuid;
+declare
+  question_course uuid;
+  test_course uuid;
+  target_test uuid;
 begin
+  if tg_op = 'DELETE' then target_test := old.test_id; else target_test := new.test_id; end if;
+  if exists (select 1 from public.tests where id = target_test and status = 'published')
+    or exists (select 1 from public.attempts where test_id = target_test and status = 'in_progress') then
+    raise exception 'Unpublish the test and finish active attempts before changing its question list';
+  end if;
+  if tg_op = 'DELETE' then return old; end if;
   select s.course_id into question_course
     from public.questions q join public.subjects s on s.id = q.subject_id
     where q.id = new.question_id;
@@ -296,13 +304,10 @@ begin
   if question_course is null or test_course is null or question_course <> test_course then
     raise exception 'Test questions must belong to the same course as the test';
   end if;
-  if exists (select 1 from public.tests where id = new.test_id and status = 'published') then
-    raise exception 'Unpublish the test before changing its question list';
-  end if;
   return new;
 end;
 $$;
-create trigger test_questions_validate_scope before insert or update on public.test_questions
+create trigger test_questions_validate_scope before insert or update or delete on public.test_questions
   for each row execute function public.validate_test_question_scope();
 
 create or replace function public.validate_attempt_answer_scope()
@@ -314,14 +319,10 @@ begin
   select test_id into target_test from public.attempts where id = new.attempt_id;
   if target_test is null or not exists (
     select 1 from public.test_questions where test_id = target_test and question_id = new.question_id
-  ) then
-    raise exception 'Answer question is not part of this attempt';
-  end if;
+  ) then raise exception 'Answer question is not part of this attempt'; end if;
   if new.selected_option_id is not null and not exists (
     select 1 from public.options where id = new.selected_option_id and question_id = new.question_id
-  ) then
-    raise exception 'Selected option does not belong to this question';
-  end if;
+  ) then raise exception 'Selected option does not belong to this question'; end if;
   return new;
 end;
 $$;
@@ -332,13 +333,17 @@ create or replace function public.prevent_published_question_key_changes()
 returns trigger language plpgsql
 set search_path = public, pg_temp
 as $$
-declare target_question uuid;
 begin
-  target_question := case when tg_op = 'DELETE' then old.question_id else new.question_id end;
-  if exists (select 1 from public.questions where id = target_question and status = 'published') then
-    raise exception 'Unpublish the question before changing its answer key';
-  end if;
-  return case when tg_op = 'DELETE' then old else new end;
+  if tg_op <> 'INSERT' and (
+    exists (select 1 from public.questions where id = old.question_id and status = 'published')
+    or exists (select 1 from public.test_questions tq join public.tests t on t.id = tq.test_id where tq.question_id = old.question_id and (t.status = 'published' or exists (select 1 from public.attempts a where a.test_id = t.id and a.status = 'in_progress')))
+  ) then raise exception 'Unpublish the question and finish active attempts before changing its answer key'; end if;
+  if tg_op <> 'DELETE' and (
+    exists (select 1 from public.questions where id = new.question_id and status = 'published')
+    or exists (select 1 from public.test_questions tq join public.tests t on t.id = tq.test_id where tq.question_id = new.question_id and (t.status = 'published' or exists (select 1 from public.attempts a where a.test_id = t.id and a.status = 'in_progress')))
+  ) then raise exception 'Unpublish the question and finish active attempts before changing its answer key'; end if;
+  if tg_op = 'DELETE' then return old; end if;
+  return new;
 end;
 $$;
 create trigger question_keys_immutable_when_published before insert or update or delete on public.question_keys
@@ -348,13 +353,17 @@ create or replace function public.prevent_published_option_changes()
 returns trigger language plpgsql
 set search_path = public, pg_temp
 as $$
-declare target_question uuid;
 begin
-  target_question := case when tg_op = 'DELETE' then old.question_id else new.question_id end;
-  if exists (select 1 from public.questions where id = target_question and status = 'published') then
-    raise exception 'Unpublish the question before changing its options';
-  end if;
-  return case when tg_op = 'DELETE' then old else new end;
+  if tg_op <> 'INSERT' and (
+    exists (select 1 from public.questions where id = old.question_id and status = 'published')
+    or exists (select 1 from public.test_questions tq join public.tests t on t.id = tq.test_id where tq.question_id = old.question_id and (t.status = 'published' or exists (select 1 from public.attempts a where a.test_id = t.id and a.status = 'in_progress')))
+  ) then raise exception 'Unpublish the question and finish active attempts before changing its options'; end if;
+  if tg_op <> 'DELETE' and (
+    exists (select 1 from public.questions where id = new.question_id and status = 'published')
+    or exists (select 1 from public.test_questions tq join public.tests t on t.id = tq.test_id where tq.question_id = new.question_id and (t.status = 'published' or exists (select 1 from public.attempts a where a.test_id = t.id and a.status = 'in_progress')))
+  ) then raise exception 'Unpublish the question and finish active attempts before changing its options'; end if;
+  if tg_op = 'DELETE' then return old; end if;
+  return new;
 end;
 $$;
 create trigger options_immutable_when_published before insert or update or delete on public.options
@@ -364,13 +373,13 @@ create or replace function public.prevent_published_section_changes()
 returns trigger language plpgsql
 set search_path = public, pg_temp
 as $$
-declare target_test uuid;
 begin
-  target_test := case when tg_op = 'DELETE' then old.test_id else new.test_id end;
-  if exists (select 1 from public.tests where id = target_test and status = 'published') then
-    raise exception 'Unpublish the test before changing its sections';
-  end if;
-  return case when tg_op = 'DELETE' then old else new end;
+  if tg_op <> 'INSERT' and (exists (select 1 from public.tests where id = old.test_id and status = 'published') or exists (select 1 from public.attempts where test_id = old.test_id and status = 'in_progress'))
+    then raise exception 'Unpublish the test and finish active attempts before changing its sections'; end if;
+  if tg_op <> 'DELETE' and (exists (select 1 from public.tests where id = new.test_id and status = 'published') or exists (select 1 from public.attempts where test_id = new.test_id and status = 'in_progress'))
+    then raise exception 'Unpublish the test and finish active attempts before changing its sections'; end if;
+  if tg_op = 'DELETE' then return old; end if;
+  return new;
 end;
 $$;
 create trigger test_sections_immutable_when_published before insert or update or delete on public.test_sections
@@ -382,21 +391,15 @@ set search_path = public, pg_temp
 as $$
 begin
   if exists (
-    select 1 from public.test_questions tq
-    join public.tests t on t.id = tq.test_id
-    where tq.question_id = old.id
-      and (t.status = 'published' or exists (
-        select 1 from public.attempts a where a.test_id = t.id and a.status = 'in_progress'
-      ))
-  ) then
-    raise exception 'Question is used by a published test or an active attempt';
-  end if;
+    select 1 from public.test_questions tq join public.tests t on t.id = tq.test_id
+    where tq.question_id = old.id and (t.status = 'published' or exists (select 1 from public.attempts a where a.test_id = t.id and a.status = 'in_progress'))
+  ) then raise exception 'Question is used by a published test or an active attempt'; end if;
+  if tg_op = 'DELETE' then return old; end if;
   return new;
 end;
 $$;
 create trigger questions_protect_active_tests before update or delete on public.questions
   for each row execute function public.prevent_question_edits_during_attempts();
-
 create or replace function public.validate_question_publish()
 returns trigger language plpgsql
 set search_path = public, pg_temp
