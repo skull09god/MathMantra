@@ -9,7 +9,7 @@ declare
   v_test public.tests;
   v_attempt public.attempts;
   v_questions jsonb;
-  v_now timestamptz := clock_timestamp();
+  v_now timestamptz;
   v_used_attempts integer;
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
@@ -18,7 +18,12 @@ begin
     raise exception 'Active student profile required';
   end if;
 
-  select * into v_test from public.tests where id = p_test_id and status = 'published';
+  perform pg_advisory_xact_lock(hashtextextended(auth.uid()::text || p_test_id::text, 0));
+  v_now := clock_timestamp();
+
+  select t.* into v_test
+  from public.tests t join public.courses c on c.id = t.course_id
+  where t.id = p_test_id and t.status = 'published' and c.status = 'published';
   if not found then raise exception 'Test is not available'; end if;
   if v_test.start_at is not null and v_now < v_test.start_at then raise exception 'Test has not started yet'; end if;
   if v_test.end_at is not null and v_now > v_test.end_at then raise exception 'Test window has closed'; end if;
@@ -215,7 +220,7 @@ begin
     'explanation', q.explanation,
     'selected_option_id', aa.selected_option_id,
     'correct_option_id', k.correct_option_id,
-    'is_correct', aa.selected_option_id = k.correct_option_id,
+    'is_correct', coalesce(aa.selected_option_id = k.correct_option_id, false),
     'options', (select coalesce(jsonb_agg(jsonb_build_object('id', o.id, 'label', o.label, 'text', o.option_text) order by o.position), '[]'::jsonb)
       from public.options o where o.question_id = q.id)
   ) order by s.position, tq.position), '[]'::jsonb) into v_questions
