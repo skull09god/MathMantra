@@ -22,3 +22,9 @@ alter table public.live_sessions
 create index if not exists live_sessions_upcoming_idx
   on public.live_sessions (scheduled_at)
   where status in ('scheduled', 'live');
+
+-- Allow importers to record final batch counts after a successful or partial import.
+create policy import_batches_update on public.import_batches for update to authenticated
+  using (uploaded_by = auth.uid() or public.is_admin())
+  with check (uploaded_by = auth.uid() or public.is_admin());
+grant update on public.import_batches to authenticated;
