@@ -68,6 +68,8 @@ export default function AssessmentManager({ client, courseId, topics, userId }: 
     const topic = topics.find(item => item.id === questionTopicId)
     if (!topic) { setError('Create a topic before adding questions.'); return }
     if (optionTexts.some(value => !value.trim())) { setError('Fill all four answer options.'); return }
+    if (new Set(optionTexts.map(value => value.trim())).size !== 4) { setError('Each answer option must be different.'); return }
+    if (!Number.isFinite(Number(marks)) || !Number.isFinite(Number(negative)) || Number(marks) < 0 || Number(negative) < 0) { setError('Marks and negative marks must be valid non-negative numbers.'); return }
     setBusy(true); setError(''); setNotice('')
     const { data: question, error: questionError } = await client.from('questions').insert({
       subject_id: topic.subject_id, topic_id: topic.id, difficulty, language: 'EN',
