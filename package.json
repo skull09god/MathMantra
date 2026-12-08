@@ -10,7 +10,9 @@
     "typecheck": "tsc -b --pretty",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "seed:local": "node scripts/seed-local.mjs",
+    "test:integration": "node scripts/test-local.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",
