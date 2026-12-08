@@ -159,6 +159,9 @@ async function main() {
   assert(promoted.role === 'teacher', 'admin can promote a user through audited role RPC')
   const { error: demoteError } = await admin.client.rpc('set_user_role', { target_user: student.user.id, new_role: 'student' })
   if (demoteError) throw demoteError
+  const { data: auditEvents, error: auditError } = await admin.client.from('activity_log').select('action').in('action', ['question_published','test_published','user.role_changed'])
+  if (auditError) throw auditError
+  assert(auditEvents.some(event => event.action === 'question_published') && auditEvents.some(event => event.action === 'test_published') && auditEvents.some(event => event.action === 'user.role_changed'), 'admin audit log records question, test and role changes')
 
   console.log('All local Supabase integration checks passed.')
 }
