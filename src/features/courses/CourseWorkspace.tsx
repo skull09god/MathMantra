@@ -6,13 +6,13 @@ type Course = { id: string; title: string; slug: string; exam_family: string; de
 type Enrollment = { course_id: string; status: string }
 type UserProfile = { id: string; full_name: string; role: Role; is_active: boolean; created_at: string }
 
-type Props = { client: SupabaseClient; userId: string; role: Role }
+type Props = { client: SupabaseClient; userId: string; role: Role; onEnrollmentChanged: () => void }
 
 function slugify(value: string) {
   return value.toLowerCase().trim().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 }
 
-export default function CourseWorkspace({ client, userId, role }: Props) {
+export default function CourseWorkspace({ client, userId, role, onEnrollmentChanged }: Props) {
   const [courses, setCourses] = useState<Course[]>([])
   const [enrollments, setEnrollments] = useState<Enrollment[]>([])
   const [users, setUsers] = useState<UserProfile[]>([])
@@ -58,7 +58,7 @@ export default function CourseWorkspace({ client, userId, role }: Props) {
     setBusyId(course.id); setError(''); setNotice('')
     const { error: actionError } = await client.rpc('enroll_in_course', { target_course: course.id })
     if (actionError) setError(actionError.message)
-    else { setNotice('You are enrolled in ' + course.title + '.'); await refresh() }
+    else { setNotice('You are enrolled in ' + course.title + '.'); await refresh(); onEnrollmentChanged() }
     setBusyId('')
   }
 
