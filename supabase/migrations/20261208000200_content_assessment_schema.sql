@@ -468,7 +468,8 @@ create policy question_keys_manage on public.question_keys for all to authentica
 create policy tests_read on public.tests for select to authenticated
   using (
     (status = 'published' and exists (
-      select 1 from public.enrollments e where e.course_id = tests.course_id
+      select 1 from public.enrollments e join public.courses c on c.id = e.course_id
+      where e.course_id = tests.course_id and c.status = 'published'
         and e.user_id = auth.uid() and e.status = 'active'
     )) or public.owns_course(course_id)
   );
