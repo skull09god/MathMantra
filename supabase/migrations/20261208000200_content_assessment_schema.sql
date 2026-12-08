@@ -376,6 +376,27 @@ $;
 create trigger test_sections_immutable_when_published before insert or update or delete on public.test_sections
   for each row execute function public.prevent_published_section_changes();
 
+create or replace function public.prevent_question_edits_during_attempts()
+returns trigger language plpgsql
+set search_path = public, pg_temp
+as $
+begin
+  if exists (
+    select 1 from public.test_questions tq
+    join public.tests t on t.id = tq.test_id
+    where tq.question_id = old.id
+      and (t.status = 'published' or exists (
+        select 1 from public.attempts a where a.test_id = t.id and a.status = 'in_progress'
+      ))
+  ) then
+    raise exception 'Question is used by a published test or an active attempt';
+  end if;
+  return new;
+end;
+$;
+create trigger questions_protect_active_tests before update or delete on public.questions
+  for each row execute function public.prevent_question_edits_during_attempts();
+
 create or replace function public.validate_question_publish()
 returns trigger language plpgsql
 set search_path = public, pg_temp
@@ -547,4 +568,5 @@ revoke all on function public.validate_attempt_answer_scope() from public, anon,
 revoke all on function public.prevent_published_question_key_changes() from public, anon, authenticated;
 revoke all on function public.prevent_published_option_changes() from public, anon, authenticated;
 revoke all on function public.prevent_published_section_changes() from public, anon, authenticated;
+revoke all on function public.prevent_question_edits_during_attempts() from public, anon, authenticated;
 grant select, insert, update, delete on public.announcements to authenticated;
