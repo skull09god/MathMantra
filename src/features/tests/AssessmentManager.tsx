@@ -120,8 +120,8 @@ export default function AssessmentManager({ client, courseId, topics, userId }: 
         if (quoted && text[i + 1] === '"') { cell += '"'; i++ }
         else quoted = !quoted
       } else if (char === ',' && !quoted) { row.push(cell.trim()); cell = '' }
-      else if ((char === '\\n' || char === '\\r') && !quoted) {
-        if (char === '\\r' && text[i + 1] === '\\n') i++
+      else if ((char === '\n' || char === '\r') && !quoted) {
+        if (char === '\r' && text[i + 1] === '\n') i++
         row.push(cell.trim()); cell = ''
         if (row.some(value => value !== '')) rows.push(row)
         row = []
@@ -138,7 +138,7 @@ export default function AssessmentManager({ client, courseId, topics, userId }: 
     try {
       const rows = parseCsv(csvText)
       if (rows.length < 2) throw new Error('Paste a header row and at least one question.')
-      const headers = rows[0].map(value => value.toLowerCase().replace(/\\s+/g, '_'))
+      const headers = rows[0].map(value => value.toLowerCase().replace(/\s+/g, '_'))
       const required = ['question','option_a','option_b','option_c','option_d','correct_answer']
       const missing = required.filter(name => !headers.includes(name))
       if (missing.length) throw new Error('Missing CSV columns: ' + missing.join(', '))
@@ -263,7 +263,7 @@ export default function AssessmentManager({ client, courseId, topics, userId }: 
       <h3>Bulk import questions (CSV)</h3>
       <p className="muted-copy">Choose a topic, paste CSV rows, preview validation, then import up to 500 multiple-choice questions.</p>
       <label>Import topic<select value={questionTopicId} onChange={e=>setQuestionTopicId(e.target.value)} required>{topics.map(topic=><option key={topic.id} value={topic.id}>{topic.title}</option>)}</select></label>
-      <label>CSV content<textarea value={csvText} onChange={e=>setCsvText(e.target.value)} rows={7} placeholder={'question,option_a,option_b,option_c,option_d,correct_answer,explanation,difficulty,marks,negative_marks\\nWhat is 2+2?,3,4,5,6,B,Basic addition,easy,1,0.25'}/></label>
+      <label>CSV content<textarea value={csvText} onChange={e=>setCsvText(e.target.value)} rows={7} placeholder={'question,option_a,option_b,option_c,option_d,correct_answer,explanation,difficulty,marks,negative_marks\nWhat is 2+2?,3,4,5,6,B,Basic addition,easy,1,0.25'}/></label>
       <div className="session-actions"><button className="secondary-button" type="button" onClick={previewCsv} disabled={busy||!csvText.trim()}>Validate & preview</button><button className="primary-button compact-button" type="button" onClick={()=>void importCsvQuestions()} disabled={busy||!csvPreview.length||!questionTopicId}>{busy?'Importing…':'Import '+csvPreview.length+' questions'}</button></div>
       {csvPreview.length>0 && <p className="muted-copy">Preview: {csvPreview.length} valid questions. First question: {csvPreview[0].stem}</p>}
     </div>
