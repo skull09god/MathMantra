@@ -252,6 +252,14 @@ grant select, insert, update, delete on public.subjects to authenticated;
 grant select, insert, update, delete on public.topics to authenticated;
 grant usage, select on sequence public.activity_log_id_seq to authenticated;
 
+revoke all on function public.current_app_role() from public, anon;
+revoke all on function public.is_admin() from public, anon;
+revoke all on function public.owns_course(uuid) from public, anon;
+revoke all on function public.handle_new_user() from public, anon, authenticated;
+grant execute on function public.current_app_role() to authenticated;
+grant execute on function public.is_admin() to authenticated;
+grant execute on function public.owns_course(uuid) to authenticated;
+
 revoke all on function public.set_user_role(uuid, public.app_role) from public;
 grant execute on function public.set_user_role(uuid, public.app_role) to authenticated;
 revoke all on function public.enroll_in_course(uuid) from public;
