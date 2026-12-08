@@ -4,6 +4,7 @@ import type { Session } from '@supabase/supabase-js'
 import { BookOpen, BrainCircuit, CalendarDays, ChartNoAxesCombined, GraduationCap, LogOut, ShieldCheck } from 'lucide-react'
 import { supabase } from './lib/supabase'
 import CourseWorkspace from './features/courses/CourseWorkspace'
+import TestWorkspace from './features/tests/TestWorkspace'
 
 type Profile = { id: string; full_name: string; role: 'student' | 'teacher' | 'admin'; is_active: boolean }
 type AuthMode = 'login' | 'signup' | 'reset' | 'new-password'
@@ -27,6 +28,7 @@ export default function App() {
   const [fullName, setFullName] = useState('')
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
+  const [workspaceRefreshKey, setWorkspaceRefreshKey] = useState(0)
 
   useEffect(() => {
     if (!supabase) return
@@ -100,7 +102,8 @@ export default function App() {
     <section className="hero"><div className="eyebrow">{profile.role.toUpperCase()} WORKSPACE</div><h1>Welcome back,<br/><span>{profile.full_name || 'learner'}.</span></h1><p className="hero-copy">Your account is connected. Explore published courses, manage your teaching content, or administer platform access below.</p><div className="status-line"><span className="status-dot"/>Signed in as {session.user.email}</div></section>
     {error && <p className="form-error" role="alert">{error}</p>}
     <section className="module-section"><div className="section-heading"><div><div className="eyebrow">WORKSPACE MODULES</div><h2>Your learning journey, in one place</h2></div></div><div className="module-grid">{modules.map(({icon: Icon,title,detail})=><article className="module-card" key={title}><span className="module-icon"><Icon size={21}/></span><h3>{title}</h3><p>{detail}</p><span className="module-state">Not enabled yet</span></article>)}</div></section>
-    <CourseWorkspace client={supabase} userId={session.user.id} role={profile.role}/>
+    <CourseWorkspace client={supabase} userId={session.user.id} role={profile.role} onEnrollmentChanged={() => setWorkspaceRefreshKey(value => value + 1)}/>
+    {profile.role === 'student' && <TestWorkspace client={supabase} refreshKey={workspaceRefreshKey}/>}
   </main>
 
   if (session && !profile?.is_active) return <main className="auth-shell"><section className="auth-card"><span className="brand-mark"><ShieldCheck size={22}/></span><h1>Account unavailable</h1><p className="auth-description">Your profile is missing or inactive. Contact the platform administrator.</p>{error && <p className="form-error" role="alert">{error}</p>}<button className="primary-button" onClick={signOut} disabled={busy}>Sign out</button></section></main>
