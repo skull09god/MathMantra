@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import AssessmentManager from '../tests/AssessmentManager'
+import { canManageCourse } from './course-access'
 
 type Role = 'student' | 'teacher' | 'admin'
 type Course = { id: string; title: string; description: string; created_by: string }
@@ -29,7 +30,7 @@ function youtubeId(value: string) {
 
 export default function CourseContentWorkspace({ client, course, role, userId, onBack }: Props) {
   // Course ownership grants editing rights to teachers only; students must never inherit staff UI.
-  const canManage = role === 'admin' || (role === 'teacher' && course.created_by === userId)
+  const canManage = canManageCourse(role, course.created_by, userId)
   const [subjects, setSubjects] = useState<Subject[]>([])
   const [topics, setTopics] = useState<Topic[]>([])
   const [activeTopicId, setActiveTopicId] = useState('')
