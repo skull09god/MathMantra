@@ -1,0 +1,926 @@
+MATHMANTRA SOURCE DUMP — PART 5
+
+==========================================================================================
+FILE: src/main.tsx
+==========================================================================================
+import React from 'react'
+import ReactDOM from 'react-dom/client'
+import App from './App'
+import './styles.css'
+ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><App /></React.StrictMode>)
+
+
+==========================================================================================
+FILE: src/styles.css
+==========================================================================================
+@tailwind base;@tailwind components;@tailwind utilities;
+:root{font-family:'DM Sans',sans-serif;color:#172033;background:#f7f8fc;font-synthesis:none;text-rendering:optimizeLegibility}*{box-sizing:border-box}body{margin:0;min-width:320px;min-height:100vh}a{color:inherit;text-decoration:none}.page-shell{width:min(1120px,calc(100% - 40px));margin:0 auto}.topbar{height:76px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e8ebf2}.brand{display:inline-flex;align-items:center;gap:10px;font:800 19px Manrope,sans-serif;letter-spacing:-.5px}.brand-mark{width:36px;height:36px;display:grid;place-items:center;border-radius:11px;background:#e8edff;color:#4058c9}.environment-label{color:#7b8498;font-size:12px;font-weight:600;background:#eef0f6;padding:8px 12px;border-radius:999px}.hero{padding:88px 0 76px;max-width:760px}.eyebrow{color:#5869c7;font-size:11px;font-weight:700;letter-spacing:1.5px}h1,h2,h3{font-family:Manrope,sans-serif}h1{margin:18px 0;font-size:clamp(42px,7vw,68px);line-height:1.08;letter-spacing:-3px}h1 span{color:#5366ca}.hero-copy{max-width:630px;color:#68738a;font-size:17px;line-height:1.8}.status-line{display:inline-flex;align-items:center;gap:9px;margin-top:22px;color:#58647a;font-size:12px;font-weight:600}.status-dot{width:8px;height:8px;border-radius:50%;background:#d79b36;box-shadow:0 0 0 4px #f8eedb}.module-section{padding:38px 0 76px;border-top:1px solid #e8ebf2}.section-heading{display:flex;align-items:end;justify-content:space-between;gap:24px;margin-bottom:28px}.section-heading h2{max-width:580px;margin:10px 0 0;font-size:clamp(24px,4vw,32px);letter-spacing:-1.1px}.section-heading>p{max-width:330px;margin:0 0 3px;color:#788196;font-size:13px;line-height:1.7}.module-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.module-card{min-height:190px;padding:22px;background:#fff;border:1px solid #e9ecf3;border-radius:16px;box-shadow:0 5px 20px rgba(28,39,70,.025)}.module-icon{width:42px;height:42px;display:grid;place-items:center;color:#5366ca;background:#eff1ff;border-radius:12px}.module-card h3{margin:18px 0 7px;font-size:16px}.module-card p{margin:0;min-height:42px;color:#758097;font-size:13px;line-height:1.6}.module-state{display:inline-block;margin-top:17px;color:#9a7b43;font-size:10px;font-weight:700;letter-spacing:.3px;text-transform:uppercase}.footer{display:flex;justify-content:space-between;padding:24px 0 34px;border-top:1px solid #e8ebf2;color:#8a93a5;font-size:11px}
+.auth-shell{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 18px;background:radial-gradient(circle at 20% 15%,#eef1ff 0,transparent 34%),#f7f8fc}.auth-card{width:min(100%,440px);padding:36px;background:#fff;border:1px solid #e8ebf2;border-radius:20px;box-shadow:0 18px 55px rgba(30,42,80,.07)}.auth-brand{margin-bottom:34px}.auth-card h1{margin:12px 0 8px;font-size:32px;letter-spacing:-1.4px}.auth-description{margin:0 0 24px;color:#758097;font-size:14px;line-height:1.65}.auth-card form{display:grid;gap:16px}.auth-card label{display:grid;gap:7px;color:#3e4960;font-size:12px;font-weight:700}.auth-card input{width:100%;height:46px;padding:0 13px;border:1px solid #dfe3ed;border-radius:10px;background:#fff;color:#172033;font:500 14px 'DM Sans',sans-serif;outline:none}.auth-card input:focus{border-color:#6577d5;box-shadow:0 0 0 3px #e9edff}.auth-card input:disabled{background:#f5f6fa;cursor:not-allowed}.primary-button,.secondary-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:10px;cursor:pointer;font:700 13px 'DM Sans',sans-serif;transition:background .15s ease,transform .15s ease}.primary-button{height:46px;width:100%;margin-top:4px;background:#4f61c5;color:#fff}.primary-button:hover:not(:disabled){background:#4052b4;transform:translateY(-1px)}.primary-button:disabled,.secondary-button:disabled{opacity:.55;cursor:not-allowed}.secondary-button{padding:9px 12px;background:#eef0f8;color:#45516c}.user-menu{display:flex;align-items:center;gap:14px;color:#68738a;font-size:12px}.auth-links{display:flex;justify-content:space-between;gap:12px;margin-top:20px}.auth-links button{padding:0;border:0;background:transparent;color:#5366c7;font:600 12px 'DM Sans',sans-serif;cursor:pointer}.auth-links button:hover{text-decoration:underline}.setup-notice,.form-notice,.form-error{padding:12px 13px;border-radius:10px;font-size:12px;line-height:1.6}.setup-notice{display:grid;gap:4px;margin-bottom:18px;background:#f2f4ff;color:#4b5caa}.setup-notice span{color:#68749b}.form-notice{background:#eef8f1;color:#287348}.form-error{background:#fff0ef;color:#a33c36}.auth-footnote{margin:18px 0 0;color:#8992a5;font-size:11px}.auth-shell .auth-card>p[role=alert]{margin-top:14px}
+@media(max-width:760px){.hero{padding:64px 0 54px}.module-grid{grid-template-columns:repeat(2,1fr)}.section-heading{display:block}.section-heading>p{margin-top:12px}}@media(max-width:520px){.page-shell{width:min(100% - 28px,1120px)}.environment-label{font-size:10px;padding:7px 9px}h1{letter-spacing:-2px}.hero-copy{font-size:15px}.module-grid{grid-template-columns:1fr}.module-card{min-height:0}.footer{gap:12px;flex-direction:column}.auth-card{padding:26px 22px}.user-menu>span{display:none}}
+.workspace-section{padding:38px 0 72px;border-top:1px solid #e8ebf2}.workspace-heading{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:22px}.workspace-heading h2{margin:8px 0 0;font:800 clamp(23px,4vw,30px) Manrope,sans-serif;letter-spacing:-1px}.course-create-form{display:grid;gap:14px;margin:0 0 24px;padding:22px;background:#fff;border:1px solid #e8ebf2;border-radius:16px}.course-create-form h3{margin:0;font-size:16px}.course-create-form label{display:grid;gap:7px;color:#46516a;font-size:12px;font-weight:700}.course-create-form input,.course-create-form select,.course-create-form textarea,.user-row select{width:100%;padding:11px 12px;border:1px solid #dfe3ed;border-radius:9px;background:#fff;color:#172033;font:500 13px 'DM Sans',sans-serif;outline:none}.course-create-form input:focus,.course-create-form select:focus,.course-create-form textarea:focus,.user-row select:focus{border-color:#6577d5;box-shadow:0 0 0 3px #e9edff}.course-form-grid{display:grid;grid-template-columns:2fr 1fr;gap:14px}.compact-button{width:auto;min-width:142px;padding:0 18px}.course-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:15px}.course-card{display:flex;flex-direction:column;min-height:220px;padding:20px;background:#fff;border:1px solid #e8ebf2;border-radius:15px}.course-card-top{display:flex;align-items:center;justify-content:space-between;gap:8px}.course-family,.course-status{padding:5px 8px;border-radius:999px;font-size:10px;font-weight:700}.course-family{background:#eff1ff;color:#5366c7}.course-status{background:#f1f2f6;color:#69748b;text-transform:capitalize}.status-published{background:#eaf7ef;color:#287348}.status-draft{background:#fff6e7;color:#8e6728}.course-card h3{margin:17px 0 7px;font-size:16px;letter-spacing:-.3px}.course-card p{margin:0 0 20px;color:#758097;font-size:12px;line-height:1.65}.course-card-bottom{margin-top:auto;display:flex;align-items:center}.course-card-bottom .primary-button{font-size:12px}.muted-copy{color:#7b8498;font-size:13px}.empty-state{display:grid;gap:5px;padding:25px;background:#fff;border:1px dashed #d9deea;border-radius:14px;color:#68738a;font-size:13px}.empty-state strong{color:#29344b}.user-admin-section{margin-top:44px;padding-top:30px;border-top:1px solid #e8ebf2}.user-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:13px 0;border-bottom:1px solid #edf0f5}.user-row>div{display:grid;gap:3px}.user-row strong{font-size:13px}.user-row span{color:#8992a5;font-size:11px}.user-row select{width:130px;padding:8px 10px}.workspace-section .form-error,.workspace-section .form-notice{margin-bottom:14px}
+@media(max-width:760px){.course-grid{grid-template-columns:repeat(2,1fr)}.course-form-grid{grid-template-columns:1fr}}@media(max-width:520px){.workspace-section{padding:28px 0 50px}.workspace-heading{align-items:flex-start}.course-grid{grid-template-columns:1fr}.course-create-form{padding:17px}.user-row{align-items:flex-start}.user-row select{width:115px}}
+.read-only-label{color:#8791a5;font-size:11px;font-weight:600}
+.test-workspace{border-top:1px solid #e8ebf2}.test-list{display:grid;grid-template-columns:repeat(2,1fr);gap:15px}.test-card{display:flex;flex-direction:column;gap:12px;padding:20px;background:#fff;border:1px solid #e8ebf2;border-radius:15px}.test-card h3{margin:2px 0 0;font-size:16px}.test-card p{margin:0;color:#758097;font-size:12px;line-height:1.6}.test-card-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:6px}.test-card-footer>span{color:#7b8498;font-size:11px}.test-topbar{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:18px}.test-topbar h2{margin:8px 0 0;font:800 clamp(23px,4vw,30px) Manrope,sans-serif;letter-spacing:-1px}.test-timer{display:grid;gap:2px;min-width:104px;padding:9px 14px;text-align:center;border:1px solid #e1e6f1;border-radius:11px;background:#fff}.test-timer span{color:#8791a5;font-size:9px;font-weight:800;letter-spacing:1px}.test-timer strong{font:800 22px Manrope,sans-serif;color:#27324a;font-variant-numeric:tabular-nums}.timer-warning{border-color:#f0c5bf;background:#fff5f3}.timer-warning strong{color:#b44c40}.test-progress{height:6px;margin-bottom:18px;overflow:hidden;border-radius:999px;background:#e8ebf2}.test-progress span{display:block;height:100%;background:#5366ca;transition:width .2s ease}.test-layout{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:16px;align-items:start}.question-panel,.question-navigator{padding:22px;background:#fff;border:1px solid #e8ebf2;border-radius:15px}.question-meta{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}.question-meta span{padding:5px 8px;border-radius:999px;background:#f0f2f8;color:#69748b;font-size:10px;font-weight:700;text-transform:capitalize}.question-panel h3{margin:0 0 20px;font-size:18px;line-height:1.55;letter-spacing:-.2px}.answer-options{display:grid;gap:10px}.answer-option{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;text-align:left;border:1px solid #e4e8f0;border-radius:11px;background:#fff;color:#344057;font:500 13px 'DM Sans',sans-serif;cursor:pointer}.answer-option>span{display:grid;place-items:center;flex:0 0 27px;height:27px;border-radius:8px;background:#f0f2f8;color:#64718a;font-size:11px;font-weight:800}.answer-option:hover:not(:disabled){border-color:#aeb9ec;background:#fafbff}.answer-option.option-selected{border-color:#6375d3;background:#f1f3ff;color:#3548a9}.answer-option.option-selected>span{background:#5366ca;color:#fff}.answer-option:disabled{opacity:.7;cursor:not-allowed}.question-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:26px;padding-top:18px;border-top:1px solid #edf0f5}.question-actions>div{display:flex;gap:8px}.question-navigator>strong{display:block;margin-bottom:15px;font-size:13px}.question-number-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}.question-number-grid button{height:34px;border:1px solid #e1e6ef;border-radius:8px;background:#fff;color:#66728a;font-size:11px;font-weight:700;cursor:pointer}.question-number-grid button:hover{border-color:#8998e2}.question-number-grid button.current{outline:2px solid #5366ca;outline-offset:1px}.question-number-grid button.answered{background:#eaf7ef;border-color:#b8e1c6;color:#287348}.question-number-grid button.marked{background:#fff4df;border-color:#efd39d;color:#8e6728}.question-number-grid button.current.answered{background:#eaf7ef}.palette-legend{display:grid;gap:6px;margin:15px 0;color:#7b8498;font-size:10px}.submit-test-button{width:100%;height:42px;border:0;border-radius:9px;background:#b64e43;color:#fff;font:700 12px 'DM Sans',sans-serif;cursor:pointer}.submit-test-button:hover:not(:disabled){background:#9f3e35}.submit-test-button:disabled{opacity:.55;cursor:not-allowed}.result-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:22px 0}.result-grid>div{display:grid;gap:5px;padding:18px;background:#fff;border:1px solid #e8ebf2;border-radius:13px}.result-grid strong{font:800 26px Manrope,sans-serif;color:#29344b}.result-grid span{color:#8791a5;font-size:11px}.review-list{display:grid;gap:13px;margin-top:20px}.review-card{padding:18px;background:#fff;border:1px solid #e8ebf2;border-radius:13px}.review-card-heading{display:flex;justify-content:space-between;gap:12px;font-size:12px}.answer-correct{color:#287348;font-weight:800}.answer-incorrect{color:#b44c40;font-weight:800}.review-card>p{margin:12px 0;color:#354057;font-size:13px;line-height:1.65}.review-options{display:grid;gap:7px}.review-option{padding:9px 11px;border:1px solid #edf0f5;border-radius:8px;color:#69748b;font-size:11px}.review-option.is-correct{border-color:#b8e1c6;background:#eff9f2;color:#287348;font-weight:700}.review-option.is-selected-wrong{border-color:#efc3be;background:#fff4f2;color:#a33c36}.review-explanation{padding:12px;background:#f6f7fb;border-radius:8px;color:#68738a!important;font-size:12px!important}
+@media(max-width:760px){.test-layout{grid-template-columns:1fr}.question-navigator{order:-1}.question-number-grid{grid-template-columns:repeat(8,1fr)}.test-list{grid-template-columns:1fr}}@media(max-width:520px){.test-topbar{align-items:flex-start}.test-timer{min-width:90px}.question-panel,.question-navigator{padding:16px}.question-actions{align-items:stretch;flex-direction:column}.question-actions>div{justify-content:space-between}.result-grid{grid-template-columns:repeat(2,1fr)}.question-number-grid{grid-template-columns:repeat(6,1fr)}.test-card-footer{align-items:flex-start;flex-direction:column}}
+
+.course-staff-actions{display:flex;flex-wrap:wrap;gap:8px}.course-content-workspace{padding:34px 0 72px;border-top:1px solid #e8ebf2}.content-authoring-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:22px}.course-content-layout{display:grid;grid-template-columns:250px minmax(0,1fr);gap:16px;align-items:start}.topic-sidebar,.topic-content{padding:19px;background:#fff;border:1px solid #e8ebf2;border-radius:15px}.topic-sidebar>strong{display:block;margin-bottom:15px;font-size:13px}.subject-group{padding:12px 0;border-top:1px solid #edf0f5}.subject-heading,.topic-row{display:flex;align-items:center;justify-content:space-between;gap:7px}.subject-heading strong{font-size:12px}.topic-row{margin-top:7px}.topic-select{flex:1;padding:8px 9px;border:0;border-radius:8px;background:transparent;text-align:left;color:#69748b;font-size:11px;cursor:pointer}.topic-select:hover,.topic-select.active{background:#f0f2ff;color:#485cc0}.tiny-action{padding:4px 6px;border:0;border-radius:6px;background:#f2f4f8;color:#69748b;font-size:9px;font-weight:700;cursor:pointer}.tiny-action:disabled{opacity:.5}.topic-content-heading{margin-bottom:22px}.topic-content-heading h3{margin:6px 0;font:800 23px Manrope,sans-serif;letter-spacing:-.6px}.topic-content-heading p{margin:0;color:#7b8498;font-size:12px;line-height:1.6}.content-list-section{margin-top:24px}.content-list-section>h3{margin:0 0 13px;font-size:15px}.lesson-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.lesson-card{padding:11px;border:1px solid #e8ebf2;border-radius:12px}.lesson-card h4{margin:9px 2px 2px;font-size:12px}.video-frame{position:relative;overflow:hidden;aspect-ratio:16/9;border-radius:9px;background:#111827}.video-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.session-list,.resource-list,.announcement-list{display:grid;gap:10px}.session-card,.resource-row{display:grid;gap:10px;padding:13px;border:1px solid #e8ebf2;border-radius:11px}.session-card>div:first-child,.resource-row>div{display:grid;gap:4px}.session-card strong,.resource-row strong{font-size:12px}.session-card span,.resource-row span{color:#8791a5;font-size:10px}.session-video{max-width:520px}.session-actions{display:flex;gap:8px}.session-actions .secondary-button,.resource-row .secondary-button{width:max-content;min-height:34px;padding:0 12px;font-size:10px}.resource-row{display:flex;align-items:center;justify-content:space-between;gap:12px}.announcement-section{margin-top:30px;padding-top:24px;border-top:1px solid #e8ebf2}.announcement-card{padding:15px;border:1px solid #e8ebf2;border-radius:11px}.announcement-card strong{display:block;font-size:13px}.announcement-card span{display:block;margin-top:4px;color:#8791a5;font-size:10px}.announcement-card p{margin:10px 0 0;color:#68738a;font-size:12px;line-height:1.65}.announcement-section .course-create-form{margin-bottom:16px}
+@media(max-width:760px){.course-content-layout{grid-template-columns:1fr}.topic-sidebar{order:0}.content-authoring-grid{grid-template-columns:1fr}}@media(max-width:520px){.course-content-workspace{padding:25px 0 48px}.lesson-grid{grid-template-columns:1fr}.resource-row{align-items:flex-start;flex-direction:column}.course-staff-actions{flex-direction:column;align-items:flex-start}}
+
+.assessment-manager{margin-top:34px;padding-top:30px;border-top:1px solid #e8ebf2}.assessment-manager .course-create-form{margin:0 0 18px}.assessment-manager .course-create-form h3{font-size:15px}.question-authoring-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.question-authoring-options label{display:grid;gap:6px;color:#46516a;font-size:11px;font-weight:700}.question-bank-panel{margin:20px 0;padding:18px;background:#fff;border:1px solid #e8ebf2;border-radius:14px}.question-bank-panel>h3{margin:0 0 14px;font-size:15px}.question-bank-panel .workspace-heading{margin-bottom:14px}.question-bank-panel .workspace-heading h3{margin:0;font-size:15px}.question-bank-panel .workspace-heading select{max-width:220px;padding:8px 10px;border:1px solid #dfe3ed;border-radius:8px;background:#fff;color:#536079;font-size:11px}.question-bank-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid #edf0f5;color:#8791a5;font-size:10px}.question-bank-list{display:grid;max-height:340px;overflow:auto}.question-bank-row{display:flex;align-items:flex-start;gap:10px;padding:11px 4px;border-bottom:1px solid #f0f2f6;cursor:pointer}.question-bank-row input{margin-top:3px;accent-color:#5366ca}.question-bank-row>span{display:grid;gap:4px}.question-bank-row strong{color:#354057;font-size:11px;font-weight:600;line-height:1.5}.question-bank-row small{color:#8791a5;font-size:9px;text-transform:capitalize}.inline-check{display:flex!important;align-items:center;gap:8px!important;color:#68738a!important;font-size:11px!important}.inline-check input{accent-color:#5366ca}.test-builder-form .muted-copy{margin:0;font-size:11px}.assessment-manager .test-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:760px){.question-authoring-options,.meta-options{grid-template-columns:repeat(2,minmax(0,1fr))}.assessment-manager .test-list{grid-template-columns:1fr}}@media(max-width:520px){.question-authoring-options,.meta-options{grid-template-columns:1fr}.question-bank-panel{padding:13px}.question-bank-panel .workspace-heading{align-items:flex-start;flex-direction:column}.question-bank-panel .workspace-heading select{max-width:none;width:100%}}
+
+.admin-metric-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.admin-metric-card{display:grid;gap:9px;padding:18px;background:#fff;border:1px solid #e8ebf2;border-radius:13px}.admin-metric-card span{color:#7b8498;font-size:11px;font-weight:600}.admin-metric-card strong{font:800 27px Manrope,sans-serif;color:#29344b;font-variant-numeric:tabular-nums}.admin-activity-panel{margin-top:32px;padding:20px;background:#fff;border:1px solid #e8ebf2;border-radius:15px}.admin-activity-panel .workspace-heading{margin-bottom:12px}.admin-activity-panel .workspace-heading h2{font-size:20px}.admin-activity-list{display:grid}.admin-activity-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 0;border-top:1px solid #edf0f5}.admin-activity-row>div{display:grid;gap:4px}.admin-activity-row strong{color:#354057;font-size:12px;text-transform:capitalize}.admin-activity-row span,.admin-activity-row time{color:#8791a5;font-size:10px}.admin-activity-row time{text-align:right;white-space:nowrap}
+@media(max-width:760px){.admin-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.admin-activity-panel{padding:14px}.admin-activity-row{align-items:flex-start;flex-direction:column}.admin-activity-row time{text-align:left}}
+
+/* Keyboard visibility and reduced-motion support */
+button:focus-visible,a:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #5366ca;outline-offset:3px}
+.auth-card input:focus-visible,.course-create-form input:focus-visible,.course-create-form select:focus-visible,.course-create-form textarea:focus-visible,.user-row select:focus-visible{outline:3px solid #5366ca;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+
+
+==========================================================================================
+FILE: src/vite-env.d.ts
+==========================================================================================
+/// <reference types="vite/client" />
+
+
+==========================================================================================
+FILE: supabase/config.toml
+==========================================================================================
+project_id = "mathmantra"
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "storage", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 15
+[studio]
+enabled = true
+port = 54323
+[auth]
+enabled = true
+site_url = "http://localhost:5173"
+additional_redirect_urls = ["http://localhost:5173"]
+jwt_expiry = 3600
+enable_signup = true
+[storage]
+enabled = true
+file_size_limit = "10MiB"
+
+
+==========================================================================================
+FILE: supabase/migrations/20261208000100_identity_catalog.sql
+==========================================================================================
+-- MathMantra Phase 1: identity, role model and course catalog.
+create extension if not exists pgcrypto;
+
+create type public.app_role as enum ('student', 'teacher', 'admin');
+create type public.publish_status as enum ('draft', 'published', 'archived');
+
+create table public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  full_name text not null default '',
+  role public.app_role not null default 'student',
+  is_active boolean not null default true,
+  created_at timestamptz not null default now(),
+  last_seen_at timestamptz,
+  constraint profiles_full_name_length check (char_length(full_name) <= 120)
+);
+
+create table public.courses (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  slug text not null unique,
+  exam_family text not null,
+  description text not null default '',
+  status public.publish_status not null default 'draft',
+  created_by uuid not null references public.profiles(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint courses_title_length check (char_length(title) between 2 and 160),
+  constraint courses_slug_format check (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$')
+);
+
+create table public.subjects (
+  id uuid primary key default gen_random_uuid(),
+  course_id uuid not null references public.courses(id) on delete cascade,
+  title text not null,
+  slug text not null,
+  description text not null default '',
+  position integer not null default 0,
+  status public.publish_status not null default 'draft',
+  created_at timestamptz not null default now(),
+  unique (course_id, slug),
+  constraint subjects_title_length check (char_length(title) between 2 and 120)
+);
+
+create table public.topics (
+  id uuid primary key default gen_random_uuid(),
+  subject_id uuid not null references public.subjects(id) on delete cascade,
+  title text not null,
+  slug text not null,
+  description text not null default '',
+  position integer not null default 0,
+  status public.publish_status not null default 'draft',
+  created_at timestamptz not null default now(),
+  unique (subject_id, slug),
+  constraint topics_title_length check (char_length(title) between 2 and 160)
+);
+
+create table public.enrollments (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  course_id uuid not null references public.courses(id) on delete cascade,
+  status text not null default 'active' check (status in ('active', 'suspended', 'completed')),
+  enrolled_at timestamptz not null default now(),
+  unique (user_id, course_id)
+);
+
+create table public.activity_log (
+  id bigint generated always as identity primary key,
+  actor_id uuid references public.profiles(id) on delete set null,
+  action text not null,
+  entity text not null,
+  entity_id uuid,
+  metadata jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+create index courses_status_created_idx on public.courses(status, created_at desc);
+create index subjects_course_position_idx on public.subjects(course_id, position);
+create index topics_subject_position_idx on public.topics(subject_id, position);
+create index enrollments_user_idx on public.enrollments(user_id, status);
+create index enrollments_course_idx on public.enrollments(course_id, status);
+create index activity_log_created_idx on public.activity_log(created_at desc);
+
+create or replace function public.current_app_role()
+returns public.app_role
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select role from public.profiles where id = auth.uid() and is_active = true
+$$;
+
+create or replace function public.is_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select coalesce(public.current_app_role() = 'admin'::public.app_role, false)
+$$;
+
+create or replace function public.owns_course(target_course uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select exists (
+    select 1 from public.courses c
+    where c.id = target_course
+      and (c.created_by = auth.uid() or public.is_admin())
+  )
+$$;
+
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, auth, pg_temp
+as $$
+begin
+  insert into public.profiles (id, full_name)
+  values (new.id, coalesce(new.raw_user_meta_data ->> 'full_name', ''))
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute procedure public.handle_new_user();
+
+create or replace function public.enroll_in_course(target_course uuid)
+returns public.enrollments
+language plpgsql
+security definer
+set search_path = public, auth, pg_temp
+as $$
+declare result public.enrollments;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  if not exists (select 1 from public.profiles where id = auth.uid() and is_active = true) then raise exception 'Active profile required'; end if;
+  if not exists (select 1 from public.courses where id = target_course and status = 'published') then
+    raise exception 'Course is not available for enrollment';
+  end if;
+  insert into public.enrollments(user_id, course_id)
+  values (auth.uid(), target_course)
+  on conflict (user_id, course_id) do update set status = 'active'
+  returning * into result;
+  return result;
+end;
+$$;
+
+create or replace function public.set_user_role(target_user uuid, new_role public.app_role)
+returns void
+language plpgsql
+security definer
+set search_path = public, auth, pg_temp
+as $$
+declare previous_role public.app_role;
+begin
+  if not public.is_admin() then raise exception 'Administrator permission required'; end if;
+  if target_user = auth.uid() and new_role <> 'admin' then
+    raise exception 'Administrators cannot demote their own active account through this action';
+  end if;
+  select role into previous_role from public.profiles where id = target_user for update;
+  if previous_role is null then raise exception 'User profile not found'; end if;
+  update public.profiles set role = new_role where id = target_user;
+  insert into public.activity_log(actor_id, action, entity, entity_id, metadata)
+  values (auth.uid(), 'user.role_changed', 'profile', target_user,
+    jsonb_build_object('from', previous_role, 'to', new_role));
+end;
+$$;
+
+alter table public.profiles enable row level security;
+alter table public.courses enable row level security;
+alter table public.subjects enable row level security;
+alter table public.topics enable row level security;
+alter table public.enrollments enable row level security;
+alter table public.activity_log enable row level security;
+
+create policy profiles_read_self_or_admin on public.profiles
+  for select to authenticated using (id = auth.uid() or public.is_admin());
+create policy profiles_update_self on public.profiles
+  for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
+create policy courses_read_published_or_manager on public.courses
+  for select to authenticated using (status = 'published' or created_by = auth.uid() or public.is_admin());
+create policy courses_insert_teacher on public.courses
+  for insert to authenticated with check (
+    public.current_app_role() in ('teacher', 'admin') and created_by = auth.uid()
+  );
+create policy courses_update_manager on public.courses
+  for update to authenticated using (created_by = auth.uid() or public.is_admin())
+  with check (created_by = auth.uid() or public.is_admin());
+create policy courses_delete_manager on public.courses
+  for delete to authenticated using (created_by = auth.uid() or public.is_admin());
+
+create policy subjects_read_published_or_manager on public.subjects
+  for select to authenticated using (
+    exists (select 1 from public.courses c where c.id = course_id and c.status = 'published')
+    or public.owns_course(course_id)
+  );
+create policy subjects_insert_manager on public.subjects
+  for insert to authenticated with check (public.owns_course(course_id));
+create policy subjects_update_manager on public.subjects
+  for update to authenticated using (public.owns_course(course_id))
+  with check (public.owns_course(course_id));
+create policy subjects_delete_manager on public.subjects
+  for delete to authenticated using (public.owns_course(course_id));
+
+create policy topics_read_published_or_manager on public.topics
+  for select to authenticated using (
+    exists (
+      select 1 from public.subjects s join public.courses c on c.id = s.course_id
+      where s.id = subject_id and s.status = 'published' and c.status = 'published'
+    )
+    or exists (select 1 from public.subjects s where s.id = subject_id and public.owns_course(s.course_id))
+  );
+create policy topics_insert_manager on public.topics
+  for insert to authenticated with check (
+    exists (select 1 from public.subjects s where s.id = subject_id and public.owns_course(s.course_id))
+  );
+create policy topics_update_manager on public.topics
+  for update to authenticated using (
+    exists (select 1 from public.subjects s where s.id = subject_id and public.owns_course(s.course_id))
+  ) with check (
+    exists (select 1 from public.subjects s where s.id = subject_id and public.owns_course(s.course_id))
+  );
+create policy topics_delete_manager on public.topics
+  for delete to authenticated using (
+    exists (select 1 from public.subjects s where s.id = subject_id and public.owns_course(s.course_id))
+  );
+
+create policy enrollments_read_self_or_manager on public.enrollments
+  for select to authenticated using (user_id = auth.uid() or public.owns_course(course_id));
+create policy activity_log_read_admin on public.activity_log
+  for select to authenticated using (public.is_admin());
+
+-- Do not permit clients to insert or alter role/enrollment/audit rows directly.
+revoke all on public.profiles from anon, authenticated;
+grant select on public.profiles to authenticated;
+grant update (full_name) on public.profiles to authenticated;
+revoke all on public.enrollments from anon, authenticated;
+grant select on public.enrollments to authenticated;
+revoke all on public.activity_log from anon, authenticated;
+grant select on public.activity_log to authenticated;
+
+grant select, insert, update, delete on public.courses to authenticated;
+grant select, insert, update, delete on public.subjects to authenticated;
+grant select, insert, update, delete on public.topics to authenticated;
+grant usage, select on sequence public.activity_log_id_seq to authenticated;
+
+revoke all on function public.current_app_role() from public, anon;
+revoke all on function public.is_admin() from public, anon;
+revoke all on function public.owns_course(uuid) from public, anon;
+revoke all on function public.handle_new_user() from public, anon, authenticated;
+grant execute on function public.current_app_role() to authenticated;
+grant execute on function public.is_admin() to authenticated;
+grant execute on function public.owns_course(uuid) to authenticated;
+
+revoke all on function public.set_user_role(uuid, public.app_role) from public;
+grant execute on function public.set_user_role(uuid, public.app_role) to authenticated;
+revoke all on function public.enroll_in_course(uuid) from public;
+grant execute on function public.enroll_in_course(uuid) to authenticated;
+
+
+
+==========================================================================================
+FILE: supabase/migrations/20261208000200_content_assessment_schema.sql
+==========================================================================================
+-- MathMantra Phase 2/3: learning content, question bank, tests and learner records.
+create type public.difficulty_level as enum ('easy','medium','hard');
+create type public.content_language as enum ('EN','HI');
+create type public.live_session_status as enum ('scheduled','live','ended','cancelled');
+create type public.test_type as enum ('full','sectional','topic','previous_year');
+create type public.attempt_status as enum ('in_progress','submitted','expired');
+
+create table public.videos (
+  id uuid primary key default gen_random_uuid(),
+  topic_id uuid not null references public.topics(id) on delete cascade,
+  title text not null,
+  youtube_id text not null check (youtube_id ~ '^[A-Za-z0-9_-]{11}$'),
+  status public.publish_status not null default 'draft',
+  created_by uuid not null references public.profiles(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table public.live_sessions (
+  id uuid primary key default gen_random_uuid(),
+  topic_id uuid not null references public.topics(id) on delete cascade,
+  title text not null,
+  scheduled_at timestamptz not null,
+  youtube_id text not null check (youtube_id ~ '^[A-Za-z0-9_-]{11}$'),
+  recording_youtube_id text check (recording_youtube_id is null or recording_youtube_id ~ '^[A-Za-z0-9_-]{11}$'),
+  status public.live_session_status not null default 'scheduled',
+  created_by uuid not null references public.profiles(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table public.resources (
+  id uuid primary key default gen_random_uuid(),
+  topic_id uuid not null references public.topics(id) on delete cascade,
+  title text not null,
+  file_path text not null unique,
+  size_bytes bigint not null check (size_bytes between 1 and 10485760),
+  content_type text not null check (content_type = 'application/pdf'),
+  status public.publish_status not null default 'draft',
+  created_by uuid not null references public.profiles(id),
+  created_at timestamptz not null default now()
+);
+
+create table public.import_batches (
+  id uuid primary key default gen_random_uuid(),
+  uploaded_by uuid not null references public.profiles(id),
+  filename text not null,
+  total_rows integer not null default 0 check (total_rows between 0 and 500),
+  ok_rows integer not null default 0 check (ok_rows >= 0),
+  error_rows integer not null default 0 check (error_rows >= 0),
+  status text not null default 'previewed' check (status in ('previewed','committed','undone')),
+  created_at timestamptz not null default now()
+);
+
+create table public.questions (
+  id uuid primary key default gen_random_uuid(),
+  subject_id uuid not null references public.subjects(id) on delete cascade,
+  topic_id uuid not null references public.topics(id) on delete cascade,
+  difficulty public.difficulty_level not null,
+  language public.content_language not null default 'EN',
+  stem text not null check (char_length(stem) between 1 and 10000),
+  stem_image_path text,
+  explanation text not null default '',
+  marks_centi integer not null default 100 check (marks_centi between 0 and 100000),
+  negative_centi integer not null default 0 check (negative_centi between 0 and 100000),
+  import_batch_id uuid references public.import_batches(id) on delete set null,
+  content_hash text,
+  status public.publish_status not null default 'draft',
+  created_by uuid not null references public.profiles(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create unique index questions_topic_hash_unique on public.questions(topic_id, content_hash) where content_hash is not null;
+
+create table public.options (
+  id uuid primary key default gen_random_uuid(),
+  question_id uuid not null references public.questions(id) on delete cascade,
+  label text not null check (label in ('A','B','C','D','E')),
+  option_text text not null check (char_length(option_text) between 1 and 4000),
+  image_path text,
+  position smallint not null default 0,
+  unique (question_id, label),
+  unique (id, question_id)
+);
+
+create table public.question_keys (
+  question_id uuid primary key references public.questions(id) on delete cascade,
+  correct_option_id uuid not null,
+  foreign key (correct_option_id, question_id) references public.options(id, question_id) on delete cascade
+);
+
+create table public.tests (
+  id uuid primary key default gen_random_uuid(),
+  course_id uuid not null references public.courses(id) on delete cascade,
+  title text not null check (char_length(title) between 2 and 180),
+  description text not null default '',
+  type public.test_type not null,
+  duration_minutes integer not null check (duration_minutes between 1 and 600),
+  start_at timestamptz,
+  end_at timestamptz,
+  max_attempts smallint not null default 1 check (max_attempts between 1 and 20),
+  shuffle boolean not null default false,
+  status public.publish_status not null default 'draft',
+  created_by uuid not null references public.profiles(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint tests_window_valid check (start_at is null or end_at is null or end_at > start_at)
+);
+
+create table public.test_sections (
+  id uuid primary key default gen_random_uuid(),
+  test_id uuid not null references public.tests(id) on delete cascade,
+  name text not null,
+  position integer not null default 0,
+  duration_minutes integer check (duration_minutes is null or duration_minutes between 1 and 600),
+  unique (test_id, position),
+  unique (id, test_id)
+);
+
+create table public.test_questions (
+  id uuid primary key default gen_random_uuid(),
+  test_id uuid not null references public.tests(id) on delete cascade,
+  section_id uuid not null,
+  question_id uuid not null references public.questions(id) on delete restrict,
+  position integer not null default 0,
+  marks_override_centi integer check (marks_override_centi is null or marks_override_centi between 0 and 100000),
+  negative_override_centi integer check (negative_override_centi is null or negative_override_centi between 0 and 100000),
+  unique (test_id, question_id),
+  unique (section_id, position),
+  foreign key (section_id, test_id) references public.test_sections(id, test_id) on delete cascade
+);
+
+create table public.attempts (
+  id uuid primary key default gen_random_uuid(),
+  test_id uuid not null references public.tests(id) on delete restrict,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  started_at timestamptz not null default clock_timestamp(),
+  expires_at timestamptz not null,
+  submitted_at timestamptz,
+  status public.attempt_status not null default 'in_progress',
+  score_centi integer not null default 0,
+  correct integer not null default 0,
+  wrong integer not null default 0,
+  skipped integer not null default 0,
+  created_at timestamptz not null default now()
+);
+create unique index attempts_one_in_progress_per_user_test
+  on public.attempts(user_id, test_id) where status = 'in_progress';
+create index attempts_test_status_score on public.attempts(test_id, status, score_centi desc);
+create index attempts_user_created on public.attempts(user_id, created_at desc);
+
+create table public.attempt_answers (
+  attempt_id uuid not null references public.attempts(id) on delete cascade,
+  question_id uuid not null references public.questions(id) on delete restrict,
+  selected_option_id uuid references public.options(id) on delete set null,
+  marked_for_review boolean not null default false,
+  time_spent_seconds integer not null default 0 check (time_spent_seconds between 0 and 86400),
+  updated_at timestamptz not null default now(),
+  primary key (attempt_id, question_id)
+);
+
+create table public.announcements (
+  id uuid primary key default gen_random_uuid(),
+  course_id uuid not null references public.courses(id) on delete cascade,
+  title text not null check (char_length(title) between 2 and 160),
+  body text not null check (char_length(body) between 1 and 5000),
+  created_by uuid not null references public.profiles(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index videos_topic_status on public.videos(topic_id, status);
+create index live_sessions_topic_scheduled on public.live_sessions(topic_id, scheduled_at);
+create index resources_topic_status on public.resources(topic_id, status);
+create index questions_topic_difficulty on public.questions(topic_id, difficulty, status);
+create index questions_subject on public.questions(subject_id);
+create index options_question_position on public.options(question_id, position);
+create index tests_course_status on public.tests(course_id, status, start_at);
+create index test_sections_test_position on public.test_sections(test_id, position);
+create index test_questions_test_section_position on public.test_questions(test_id, section_id, position);
+create index attempt_answers_question on public.attempt_answers(question_id);
+create index announcements_course_created on public.announcements(course_id, created_at desc);
+
+create or replace function public.owns_topic(target_topic uuid)
+returns boolean language sql stable security definer
+set search_path = public, pg_temp
+as $$
+  select exists (
+    select 1 from public.topics t
+    join public.subjects s on s.id = t.subject_id
+    where t.id = target_topic and public.owns_course(s.course_id)
+  )
+$$;
+
+create or replace function public.can_view_topic(target_topic uuid)
+returns boolean language sql stable security definer
+set search_path = public, pg_temp
+as $$
+  select public.owns_topic(target_topic) or exists (
+    select 1 from public.topics t
+    join public.subjects s on s.id = t.subject_id
+    join public.courses c on c.id = s.course_id
+    join public.enrollments e on e.course_id = c.id
+    where t.id = target_topic and t.status = 'published'
+      and s.status = 'published' and c.status = 'published'
+      and e.user_id = auth.uid() and e.status = 'active'
+  )
+$$;
+
+create or replace function public.can_manage_test(target_test uuid)
+returns boolean language sql stable security definer
+set search_path = public, pg_temp
+as $$
+  select exists (select 1 from public.tests t where t.id = target_test and public.owns_course(t.course_id))
+$$;
+
+create or replace function public.owns_question(target_question uuid)
+returns boolean language sql stable security definer
+set search_path = public, pg_temp
+as $$
+  select exists (select 1 from public.questions q where q.id = target_question and public.owns_topic(q.topic_id))
+$$;
+
+create or replace function public.can_view_question_image(target_question uuid)
+returns boolean language sql stable security definer
+set search_path = public, pg_temp
+as $$
+  select public.owns_question(target_question) or exists (
+    select 1 from public.questions q
+    join public.topics t on t.id = q.topic_id
+    join public.subjects s on s.id = t.subject_id
+    join public.courses c on c.id = s.course_id
+    join public.enrollments e on e.course_id = c.id
+    join public.test_questions tq on tq.question_id = q.id
+    join public.tests te on te.id = tq.test_id
+    where q.id = target_question and q.status = 'published'
+      and t.status = 'published' and s.status = 'published' and c.status = 'published'
+      and te.status = 'published' and e.user_id = auth.uid() and e.status = 'active'
+  )
+$$;
+
+create or replace function public.enforce_created_by()
+returns trigger language plpgsql
+set search_path = public, pg_temp
+as $$
+begin
+  if tg_op = 'INSERT' then
+    if auth.uid() is not null then new.created_by := auth.uid(); end if;
+  else
+    new.created_by := old.created_by;
+  end if;
+  return new;
+end;
+$$;
+
+create trigger videos_created_by before insert or update on public.videos
+  for each row execute function public.enforce_created_by();
+create trigger live_sessions_created_by before insert or update on public.live_sessions
+  for each row execute function public.enforce_created_by();
+create trigger resources_created_by before insert or update on public.resources
+  for each row execute function public.enforce_created_by();
+create trigger questions_created_by before insert or update on public.questions
+  for each row execute function public.enforce_created_by();
+create trigger tests_created_by before insert or update on public.tests
+  for each row execute function public.enforce_created_by();
+create trigger announcements_created_by before insert or update on public.announcements
+  for each row execute function public.enforce_created_by();
+
+create or replace function public.validate_question_scope()
+returns trigger language plpgsql
+set search_path = public, pg_temp
+as $$
+declare expected_subject uuid;
+begin
+  select subject_id into expected_subject from public.topics where id = new.topic_id;
+  if expected_subject is null or expected_subject <> new.subject_id then
+    raise exception 'Question subject must match the selected topic';
+  end if;
+  return new;
+end;
+$$;
+create trigger questions_validate_scope before insert or update of subject_id, topic_id on public.questions
+  for each row execute function public.validate_question_scope();
+
+create or replace function public.validate_test_question_scope()
+returns trigger language plpgsql
+set search_path = public, pg_temp
+as $$
+declare
+  question_course uuid;
+  test_course uuid;
+  target_test uuid;
+begin
+  if tg_op = 'DELETE' then target_test := old.test_id; else target_test := new.test_id; end if;
+  if exists (select 1 from public.tests where id = target_test and status = 'published')
+    or exists (select 1 from public.attempts where test_id = target_test) then
+    raise exception 'Unpublish the test first; tests with attempts cannot have their question list changed';
+  end if;
+  if tg_op = 'DELETE' then return old; end if;
+  select s.course_id into question_course
+    from public.questions q join public.subjects s on s.id = q.subject_id
+    where q.id = new.question_id;
+  select course_id into test_course from public.tests where id = new.test_id;
+  if question_course is null or test_course is null or question_course <> test_course then
+    raise exception 'Test questions must belong to the same course as the test';
+  end if;
+  return new;
+end;
+$$;
+create trigger test_questions_validate_scope before insert or update or delete on public.test_questions
+  for each row execute function public.validate_test_question_scope();
+
+create or replace function public.validate_attempt_answer_scope()
+returns trigger language plpgsql
+set search_path = public, pg_temp
+as $$
+declare target_test uuid;
+begin
+  select test_id into target_test from public.attempts where id = new.attempt_id;
+  if target_test is null or not exists (
+    select 1 from public.test_questions where test_id = target_test and question_id = new.question_id
+  ) then raise exception 'Answer question is not part of this attempt'; end if;
+  if new.selected_option_id is not null and not exists (
+    select 1 from public.options where id = new.selected_option_id and question_id = new.question_id
+  ) then raise exception 'Selected option does not belong to this question'; end if;
+  return new;
+end;
+$$;
+create trigger attempt_answers_validate_scope before insert or update on public.attempt_answers
+  for each row execute function public.validate_attempt_answer_scope();
+
+create or replace function public.prevent_published_question_key_changes()
+returns trigger language plpgsql
+set search_path = public, pg_temp
+as $$
+begin
+  if tg_op <> 'INSERT' and (
+    exists (select 1 from public.questions where id = old.question_id and status = 'published')
+    or exists (select 1 from public.test_questions tq join public.tests t on t.id = tq.test_id where tq.question_id = old.question_id and (t.status = 'published' or exists (select 1 from public.attempts a where a.test_id = t.id)))
+  ) then raise exception 'Unpublish the question first; published-test questions and questions with attempts are immutable'; end if;
+  if tg_op <> 'DELETE' and (
+    exists (select 1 from public.questions where id = new.question_id and status = 'published')
+    or exists (select 1 from public.test_questions tq join public.tests t on t.id = tq.test_id where tq.question_id = new.question_id and (t.status = 'published' or exists (select 1 from public.attempts a where a.test_id = t.id)))
+  ) then raise exception 'Questions used by published tests or existing attempts cannot have their answer key changed'; end if;
+  if tg_op = 'DELETE' then return old; end if;
+  return new;
+end;
+$$;
+create trigger question_keys_immutable_when_published before insert or update or delete on public.question_keys
+  for each row execute function public.prevent_published_question_key_changes();
+
+create or replace function public.prevent_published_option_changes()
+returns trigger language plpgsql
+set search_path = public, pg_temp
+as $$
+begin
+  if tg_op <> 'INSERT' and (
+    exists (select 1 from public.questions where id = old.question_id and status = 'published')
+    or exists (select 1 from public.test_questions tq join public.tests t on t.id = tq.test_id where tq.question_id = old.question_id and (t.status = 'published' or exists (select 1 from public.attempts a where a.test_id = t.id)))
+  ) then raise exception 'Unpublish the question first; published-test questions and questions with attempts are immutable'; end if;
+  if tg_op <> 'DELETE' and (
+    exists (select 1 from public.questions where id = new.question_id and status = 'published')
+    or exists (select 1 from public.test_questions tq join public.tests t on t.id = tq.test_id where tq.question_id = new.question_id and (t.status = 'published' or exists (select 1 from public.attempts a where a.test_id = t.id)))
+  ) then raise exception 'Questions used by published tests or existing attempts cannot have their options changed'; end if;
+  if tg_op = 'DELETE' then return old; end if;
+  return new;
+end;
+$$;
+create trigger options_immutable_when_published before insert or update or delete on public.options
+  for each row execute function public.prevent_published_option_changes();
+
+create or replace function public.prevent_published_section_changes()
+returns trigger language plpgsql
+set search_path = public, pg_temp
+as $$
+begin
+  if tg_op <> 'INSERT' and (exists (select 1 from public.tests where id = old.test_id and status = 'published') or exists (select 1 from public.attempts where test_id = old.test_id))
+    then raise exception 'Unpublish the test first; tests with attempts cannot have their sections changed'; end if;
+  if tg_op <> 'DELETE' and (exists (select 1 from public.tests where id = new.test_id and status = 'published') or exists (select 1 from public.attempts where test_id = new.test_id))
+    then raise exception 'Tests with attempts cannot have their sections changed'; end if;
+  if tg_op = 'DELETE' then return old; end if;
+  return new;
+end;
+$$;
+create trigger test_sections_immutable_when_published before insert or update or delete on public.test_sections
+  for each row execute function public.prevent_published_section_changes();
+
+create or replace function public.prevent_question_edits_during_attempts()
+returns trigger language plpgsql
+set search_path = public, pg_temp
+as $$
+begin
+  if exists (
+    select 1 from public.test_questions tq join public.tests t on t.id = tq.test_id
+    where tq.question_id = old.id and (t.status = 'published' or exists (select 1 from public.attempts a where a.test_id = t.id))
+  ) then raise exception 'Question is used by a published test or an existing attempt'; end if;
+  if tg_op = 'DELETE' then return old; end if;
+  return new;
+end;
+$$;
+create trigger questions_protect_active_tests before update or delete on public.questions
+  for each row execute function public.prevent_question_edits_during_attempts();
+create or replace function public.validate_question_publish()
+returns trigger language plpgsql
+set search_path = public, pg_temp
+as $$
+declare option_count integer;
+begin
+  if new.status = 'published' then
+    select count(*) into option_count from public.options where question_id = new.id;
+    if option_count < 2 or option_count > 5 then
+      raise exception 'A published question must have between 2 and 5 options';
+    end if;
+    if not exists (select 1 from public.question_keys where question_id = new.id) then
+      raise exception 'A published question must have a correct answer key';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+create trigger questions_validate_publish before insert or update of status on public.questions
+  for each row execute function public.validate_question_publish();
+
+create or replace function public.validate_test_publish()
+returns trigger language plpgsql
+set search_path = public, pg_temp
+as $$
+begin
+  if new.status = 'published' then
+    if not exists (select 1 from public.test_sections where test_id = new.id) then
+      raise exception 'A published test must contain at least one section';
+    end if;
+    if not exists (select 1 from public.test_questions where test_id = new.id) then
+      raise exception 'A published test must contain at least one question';
+    end if;
+    if exists (
+      select 1 from public.test_questions tq
+      join public.questions q on q.id = tq.question_id
+      left join public.question_keys k on k.question_id = q.id
+      where tq.test_id = new.id and (q.status <> 'published' or k.question_id is null)
+    ) then
+      raise exception 'Every test question must be published and have an answer key';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+create trigger tests_validate_publish before insert or update of status on public.tests
+  for each row execute function public.validate_test_publish();
+
+alter table public.videos enable row level security;
+alter table public.live_sessions enable row level security;
+alter table public.resources enable row level security;
+alter table public.import_batches enable row level security;
+alter table public.questions enable row level security;
+alter table public.options enable row level security;
+alter table public.question_keys enable row level security;
+alter table public.tests enable row level security;
+alter table public.test_sections enable row level security;
+alter table public.test_questions enable row level security;
+alter table public.attempts enable row level security;
+alter table public.attempt_answers enable row level security;
+alter table public.announcements enable row level security;
+
+create policy videos_read on public.videos for select to authenticated
+  using ((status = 'published' and public.can_view_topic(topic_id)) or public.owns_topic(topic_id));
+create policy videos_manage on public.videos for all to authenticated
+  using (public.owns_topic(topic_id)) with check (public.owns_topic(topic_id));
+
+create policy live_sessions_read on public.live_sessions for select to authenticated
+  using ((status <> 'cancelled' and public.can_view_topic(topic_id)) or public.owns_topic(topic_id));
+create policy live_sessions_manage on public.live_sessions for all to authenticated
+  using (public.owns_topic(topic_id)) with check (public.owns_topic(topic_id));
+
+create policy resources_read on public.resources for select to authenticated
+  using ((status = 'published' and public.can_view_topic(topic_id)) or public.owns_topic(topic_id));
+create policy resources_manage on public.resources for all to authenticated
+  using (public.owns_topic(topic_id)) with check (public.owns_topic(topic_id));
+
+create policy import_batches_read on public.import_batches for select to authenticated
+  using (uploaded_by = auth.uid() or public.is_admin());
+create policy import_batches_insert on public.import_batches for insert to authenticated
+  with check (uploaded_by = auth.uid() and public.current_app_role() in ('teacher','admin'));
+
+create policy questions_manage on public.questions for all to authenticated
+  using (public.owns_topic(topic_id)) with check (public.owns_topic(topic_id));
+create policy options_manage on public.options for all to authenticated
+  using (public.owns_question(question_id)) with check (public.owns_question(question_id));
+create policy question_keys_manage on public.question_keys for all to authenticated
+  using (public.owns_question(question_id)) with check (public.owns_question(question_id));
+
+create policy tests_read on public.tests for select to authenticated
+  using (
+    (status = 'published' and exists (
+      select 1 from public.enrollments e join public.courses c on c.id = e.course_id
+      where e.course_id = tests.course_id and c.status = 'published'
+        and e.user_id = auth.uid() and e.status = 'active'
+    )) or public.owns_course(course_id)
+  );
+create policy tests_manage on public.tests for all to authenticated
+  using (public.owns_course(course_id)) with check (public.owns_course(course_id));
+create policy test_sections_manage on public.test_sections for all to authenticated
+  using (public.can_manage_test(test_id)) with check (public.can_manage_test(test_id));
+create policy test_questions_manage on public.test_questions for all to authenticated
+  using (public.can_manage_test(test_id)) with check (public.can_manage_test(test_id));
+
+create policy attempts_read_own_or_manager on public.attempts for select to authenticated
+  using (user_id = auth.uid() or public.can_manage_test(test_id) or public.is_admin());
+create policy attempt_answers_read_own_or_manager on public.attempt_answers for select to authenticated
+  using (
+    exists (select 1 from public.attempts a where a.id = attempt_id and a.user_id = auth.uid())
+    or exists (select 1 from public.attempts a where a.id = attempt_id and public.can_manage_test(a.test_id))
+    or public.is_admin()
+  );
+
+create policy announcements_read on public.announcements for select to authenticated
+  using (
+    public.owns_course(course_id) or exists (
+      select 1 from public.enrollments e join public.courses c on c.id = e.course_id
+      where e.course_id = announcements.course_id and e.user_id = auth.uid()
+        and e.status = 'active' and c.status = 'published'
+    )
+  );
+create policy announcements_manage on public.announcements for all to authenticated
+  using (public.owns_course(course_id)) with check (public.owns_course(course_id));
+
+-- Private buckets. File paths begin with the topic UUID.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values
+  ('course-resources','course-resources',false,10485760,array['application/pdf']),
+  ('question-images','question-images',false,5242880,array['image/png','image/jpeg','image/webp'])
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+create policy course_resources_read on storage.objects for select to authenticated
+  using (bucket_id = 'course-resources' and public.can_view_topic((storage.foldername(name))[1]::uuid));
+create policy course_resources_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'course-resources' and public.owns_topic((storage.foldername(name))[1]::uuid));
+create policy course_resources_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'course-resources' and public.owns_topic((storage.foldername(name))[1]::uuid));
+
+create policy question_images_read on storage.objects for select to authenticated
+  using (bucket_id = 'question-images' and public.can_view_question_image((storage.foldername(name))[2]::uuid));
+create policy question_images_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'question-images' and public.owns_topic((storage.foldername(name))[1]::uuid));
+create policy question_images_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'question-images' and public.owns_topic((storage.foldername(name))[1]::uuid));
+
+grant select, insert, update, delete on public.videos, public.live_sessions, public.resources to authenticated;
+grant select, insert, update, delete on public.questions, public.options, public.question_keys to authenticated;
+grant select, insert, update, delete on public.tests, public.test_sections, public.test_questions to authenticated;
+grant select on public.import_batches, public.attempts, public.attempt_answers to authenticated;
+grant select, insert on public.import_batches to authenticated;
+
+revoke all on function public.owns_topic(uuid) from public, anon;
+revoke all on function public.can_view_topic(uuid) from public, anon;
+revoke all on function public.can_manage_test(uuid) from public, anon;
+revoke all on function public.owns_question(uuid) from public, anon;
+revoke all on function public.can_view_question_image(uuid) from public, anon;
+grant execute on function public.owns_topic(uuid) to authenticated;
+grant execute on function public.can_view_topic(uuid) to authenticated;
+grant execute on function public.can_manage_test(uuid) to authenticated;
+grant execute on function public.owns_question(uuid) to authenticated;
+grant execute on function public.can_view_question_image(uuid) to authenticated;
+
+revoke all on function public.enforce_created_by() from public, anon, authenticated;
+revoke all on function public.validate_question_publish() from public, anon, authenticated;
+revoke all on function public.validate_test_publish() from public, anon, authenticated;
+revoke all on function public.validate_question_scope() from public, anon, authenticated;
+revoke all on function public.validate_test_question_scope() from public, anon, authenticated;
+revoke all on function public.validate_attempt_answer_scope() from public, anon, authenticated;
+revoke all on function public.prevent_published_question_key_changes() from public, anon, authenticated;
+revoke all on function public.prevent_published_option_changes() from public, anon, authenticated;
+revoke all on function public.prevent_published_section_changes() from public, anon, authenticated;
+revoke all on function public.prevent_question_edits_during_attempts() from public, anon, authenticated;
+grant select, insert, update, delete on public.announcements to authenticated;
+
