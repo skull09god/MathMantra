@@ -35,11 +35,13 @@ export default function App() {
     if (!supabase) return
     const client = supabase
     let active = true
+    let profileRequest = 0
     const loadProfile = async (userId: string) => {
+      const requestId = ++profileRequest
       setProfileLoading(true)
       const { data, error: profileError } = await client.from('profiles')
         .select('id,full_name,role,is_active').eq('id', userId).maybeSingle()
-      if (!active) return
+      if (!active || requestId !== profileRequest) return
       setProfile(data as Profile | null)
       setError(profileError?.message ?? '')
       setProfileLoading(false)
@@ -60,6 +62,7 @@ export default function App() {
         setProfileLoading(true)
         window.setTimeout(() => { if (active) void loadProfile(nextSession.user.id) }, 0)
       } else {
+        profileRequest += 1
         setProfile(null)
         setProfileLoading(false)
       }
