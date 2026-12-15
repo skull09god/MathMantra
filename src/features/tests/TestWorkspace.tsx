@@ -12,6 +12,10 @@ type ReviewPayload = { attempt_id: string; status: string; score_centi: number; 
 
 type Props = { client: SupabaseClient; refreshKey: number }
 
+
+function secondsUntil(iso: string) {
+  return Math.max(0, Math.ceil((new Date(iso).getTime() - Date.now()) / 1000))
+}
 function formatTime(totalSeconds: number) {
   const minutes = Math.floor(Math.max(0, totalSeconds) / 60)
   const seconds = Math.max(0, totalSeconds) % 60
