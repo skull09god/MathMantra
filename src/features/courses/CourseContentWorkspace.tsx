@@ -87,7 +87,7 @@ export default function CourseContentWorkspace({ client, course, role, userId, o
     if (announcementError) setError(announcementError.message)
     else setAnnouncements((announcementRows ?? []) as Announcement[])
     setLoading(false)
-  }, [client, course.id])
+  }, [client, course.id, role])
 
   const refreshTopicContent = useCallback(async () => {
     if (!activeTopicId) { setTopicVideos([]); setSessions([]); setResources([]); return }
@@ -103,7 +103,7 @@ export default function CourseContentWorkspace({ client, course, role, userId, o
     if (videoResult.error) setError(videoResult.error.message); else setTopicVideos((videoResult.data ?? []) as Video[])
     if (sessionResult.error) setError(sessionResult.error.message); else setSessions((sessionResult.data ?? []) as LiveSession[])
     if (resourceResult.error) setError(resourceResult.error.message); else setResources((resourceResult.data ?? []) as Resource[])
-  }, [client, activeTopicId])
+  }, [client, activeTopicId, role])
 
   useEffect(() => {
     const timer = window.setTimeout(() => { void refreshStructure() }, 0)
