@@ -1,0 +1,296 @@
+MATHMANTRA SOURCE DUMP — PART 1/5
+
+==========================================================================================
+FILE: .env.example
+==========================================================================================
+# Public browser configuration only. Never put service-role keys here.
+VITE_SUPABASE_URL=
+VITE_SUPABASE_ANON_KEY=
+
+
+
+==========================================================================================
+FILE: .github/workflows/ci.yml
+==========================================================================================
+name: CI
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - name: Dependency audit summary
+        run: |
+          npm audit --json > /tmp/npm-audit.json || true
+          node -e "const a=require('/tmp/npm-audit.json'); console.log('Audit totals:', JSON.stringify(a.metadata?.vulnerabilities ?? {})); for (const [name,v] of Object.entries(a.vulnerabilities ?? {})) console.log(name + ': ' + v.severity + ', range=' + v.range + ', fix=' + JSON.stringify(v.fixAvailable));"
+      - name: Enforce no high or critical vulnerabilities
+        run: npm audit --audit-level=high
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+  database:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start local Supabase without printing local keys
+        run: supabase start > /tmp/supabase-start.log 2>&1 || { cat /tmp/supabase-start.log; exit 1; }
+      - run: supabase db reset
+      - name: Seed demo data and run database integration checks
+        shell: bash
+        run: |
+          eval "$(supabase status -o env)"
+          export SUPABASE_URL="${API_URL:-${SUPABASE_URL:-}}"
+          export SUPABASE_ANON_KEY="${ANON_KEY:-${PUBLISHABLE_KEY:-}}"
+          export SUPABASE_SERVICE_ROLE_KEY="${SERVICE_ROLE_KEY:-${SECRET_KEY:-}}"
+          test -n "$SUPABASE_URL" && test -n "$SUPABASE_ANON_KEY" && test -n "$SUPABASE_SERVICE_ROLE_KEY"
+          npm run seed:local
+          npm run test:integration
+
+
+
+==========================================================================================
+FILE: .github/workflows/deploy-pages.yml
+==========================================================================================
+name: Deploy Cloudflare Pages
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Validate deployment configuration
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test -n "$SUPABASE_URL" || { echo "::error::Add the SUPABASE_URL repository secret."; exit 1; }
+          test -n "$SUPABASE_ANON_KEY" || { echo "::error::Add the SUPABASE_ANON_KEY repository secret."; exit 1; }
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Add the CLOUDFLARE_API_TOKEN repository secret."; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Add the CLOUDFLARE_ACCOUNT_ID repository secret."; exit 1; }
+      - name: Verify frontend
+        run: |
+          npm run typecheck
+          npm run lint
+          npm test
+      - name: Build production frontend
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: npm run build
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=mathmantra --branch=main
+
+
+
+==========================================================================================
+FILE: .github/workflows/migrate-supabase.yml
+==========================================================================================
+name: Apply hosted Supabase migrations
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+      - name: Validate hosted database connection
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          test -n "$SUPABASE_DB_URL" || { echo "::error::Add SUPABASE_DB_URL to repository Actions secrets."; exit 1; }
+      - name: Apply repository migrations to hosted database
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: supabase db push --db-url "$SUPABASE_DB_URL" --yes
+
+
+
+==========================================================================================
+FILE: .gitignore
+==========================================================================================
+node_modules
+dist
+coverage
+.env
+.env.*
+!.env.example
+*.local
+.DS_Store
+*.log
+.supabase
+
+
+
+==========================================================================================
+FILE: README.md
+==========================================================================================
+# MathMantra
+
+A mobile-first coaching platform for government-exam preparation. The application is being built in vertical slices with database-backed features, server-side authorization and automated integration checks.
+
+## Stack
+
+- React + TypeScript + Vite + Tailwind CSS
+- Supabase Auth, PostgreSQL, Row Level Security, private Storage and trusted database functions
+- Cloudflare Pages for static frontend hosting
+- YouTube privacy-enhanced embeds for recorded lessons and live classes
+
+## Local development (Windows PowerShell)
+
+Requirements: Node.js 22+, npm, Docker Desktop and the Supabase CLI.
+
+1. Install dependencies: `npm install`
+2. Start local Supabase: `npx supabase start`
+3. Apply all migrations: `npx supabase db reset`
+4. Run `npx supabase status -o env` and copy the local API URL, publishable/anon key and secret/service-role key.
+5. Set local seeding variables in PowerShell (use the values printed by the CLI):
+
+   ```powershell
+   $env:SUPABASE_URL = "http://127.0.0.1:54321"
+   $env:SUPABASE_ANON_KEY = "<local publishable or anon key>"
+   $env:SUPABASE_SERVICE_ROLE_KEY = "<local secret or service-role key>"
+   npm run seed:local
+   ```
+
+6. Create .env.local with only the browser-safe values:
+
+   ```dotenv
+   VITE_SUPABASE_URL=http://127.0.0.1:54321
+   VITE_SUPABASE_ANON_KEY=<local publishable or anon key>
+   ```
+
+7. Start the frontend: `npm run dev`
+
+Never put SUPABASE_SERVICE_ROLE_KEY or SECRET_KEY in .env.local, a VITE_ variable, source control or Cloudflare Pages environment variables. The service-role key is used only by local seed/integration scripts.
+
+## Local demo accounts
+
+The local seed script creates these accounts:
+
+| Role | Email | Password |
+|---|---|---|
+| Student | student@mathmantra.local | MathMantraDemo!2026 |
+| Teacher | teacher@mathmantra.local | MathMantraDemo!2026 |
+| Admin | admin@mathmantra.local | MathMantraDemo!2026 |
+
+These credentials are for local development only. Change or replace them before any public deployment.
+
+The seed includes an SSC CGL course, eight topics, 200 practice questions, two published tests, a YouTube lesson, live-session examples in each status, a private PDF note and a course announcement.
+
+## Verification
+
+- `npm run typecheck` — TypeScript project check
+- `npm run lint` — ESLint
+- `npm test` — unit tests
+- `npm run build` — production build
+- `npm run test:integration` — local Supabase RLS, enrollment, autosave, grading, review, ranking and role checks (requires local seed data and local Supabase environment variables)
+
+GitHub Actions runs frontend checks, dependency audit (fails on high/critical advisories), clean Supabase migrations and seeded backend integration checks.
+
+## Free-tier and capacity limitations
+
+Cloudflare Pages and Supabase Free are suitable for development and a constrained demo. They do not guarantee a production service for 200–500 simultaneous exam takers. Supabase Free has shared compute, database/storage/egress quotas, a 200 peak concurrent Realtime connection limit, inactivity pausing and no automatic backups. The test engine uses ordinary authenticated RPC/HTTP requests rather than Realtime for answer saving, but 500 concurrent exam capacity still requires load testing and may exceed free-tier resources.
+
+See [docs/architecture.md](docs/architecture.md), [docs/free-tier-limits.md](docs/free-tier-limits.md), [docs/security-test-matrix.md](docs/security-test-matrix.md), [docs/deployment-cloudflare-pages.md](docs/deployment-cloudflare-pages.md) and [docs/phase-status.md](docs/phase-status.md).
+
+## Delivery phases
+
+1. Foundation and CI
+2. Authentication, roles and course catalog
+3. Videos, live sessions and private notes
+4. Question bank and bulk import
+5. Test engine, grading and results
+6. Admin analytics, security hardening and deployment
+
+A feature is not considered complete until its relevant automated tests pass. The current implementation covers the foundation, authentication, role-aware course catalog, student course content, teacher content authoring, manual question creation, test building, the student test-taking flow and admin metrics/audit activity. CSV/XLSX import, richer question editing, browser end-to-end testing, concurrent load testing and production deployment remain in progress.
+
+
+
+==========================================================================================
+FILE: docs/adr/0001-platform-stack.md
+==========================================================================================
+# ADR 0001: Platform stack
+
+- Status: accepted for the free demo; production capacity remains unverified.
+- Date: 2026-12-08
+
+## Context
+The owner requires a zero-cost, no-card first deliverable, mobile-first, with a migration path to paid hosting. Videos must be hosted by YouTube, not by application servers.
+
+## Decision
+Use React + TypeScript + Vite + Tailwind on Cloudflare Pages, with Supabase Postgres/Auth/Storage/RLS and trusted PostgreSQL functions. Use YouTube privacy-enhanced embeds after validating the video ID.
+
+## Consequences
+- The stack is reproducible and has a local Supabase development path.
+- Supabase Free is constrained (500 MB database, 1 GB storage, shared 500 MB RAM, 200 peak Realtime connections, inactivity pausing and no automatic backups).
+- 500 simultaneous students cannot be promised on this free tier. Realtime is not used as a blanket solution for high-concurrency exams.
+- Account-specific no-card signup remains an owner-side verification gate.
+
+
+
+==========================================================================================
+FILE: docs/architecture.md
+==========================================================================================
+# Architecture
+
+## Product scope
+Student, teacher and administrator workspaces for government-exam preparation: course catalogues, YouTube-hosted recorded/live lessons, private PDF notes, question bank, bulk import, mock tests, server-authoritative grading, results, announcements and admin monitoring.
+
+## Runtime
+- React + TypeScript + Vite SPA on Cloudflare Pages.
+- Supabase Auth for identity; Postgres as source of truth.
+- RLS on every application table and private Storage bucket.
+- PostgreSQL RPCs for trusted operations: role changes, test start, answer saving, submit/grading, import commit and analytics where needed.
+- Supabase Storage private buckets for PDFs and question images.
+- YouTube privacy-enhanced embeds using only validated 11-character video IDs.
+
+## Trust boundaries
+The browser is untrusted. It may request operations but cannot decide roles, attempt expiry, marks, grades, ranks or import validity. Database functions must use a fixed search_path, explicit grants, and carefully reviewed RLS policies.
+
+Marks use integer hundredths (centi-marks), not floating-point values. Test submission must be idempotent and protected against concurrent starts/submissions.
+
+## Performance assumptions
+Lists are paginated. Avoid selecting all columns from large tables. Use indexes matching foreign keys and common filters. Lazy-load spreadsheet parsing, KaTeX and charting. Avoid Realtime for ordinary page data; the Free plan's current Realtime concurrent connection limit is 200 and is not suitable as the transport for 500 simultaneous test-takers.
+
+## Local reproducibility
+Migrations and seed data live in supabase/. A clean checkout must be installable and testable from the README without manually editing a live database.
+
