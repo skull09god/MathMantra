@@ -1,0 +1,295 @@
+MATHMANTRA SOURCE DUMP — PART 2
+
+==========================================================================================
+FILE: docs/deployment-cloudflare-pages.md
+==========================================================================================
+# Cloudflare Pages deployment
+
+The frontend is a static Vite application. Supabase remains the authentication, database and private-file backend.
+
+## One-time setup
+
+1. Create a Supabase project. Keep its database password and service-role/secret key private.
+2. Install the Supabase CLI and authenticate locally:
+   `npx supabase login`
+3. Link this repository to the hosted project:
+   `npx supabase link --project-ref YOUR_PROJECT_REF`
+4. Apply the checked-in database migrations:
+   `npx supabase db push`
+5. In Supabase Authentication settings, set the Site URL to the eventual Cloudflare Pages URL (for example `https://mathmantra.pages.dev`) and add that URL to the allowed redirect URLs.
+6. Create a Cloudflare Pages project named `mathmantra` with production branch `main`. The GitHub workflow deploys to this exact project name.
+
+## GitHub Actions secrets
+
+In the repository, open **Settings → Secrets and variables → Actions** and add:
+
+| Secret | Value |
+|---|---|
+| `SUPABASE_URL` | Hosted Supabase project URL |
+| `SUPABASE_ANON_KEY` | Hosted Supabase publishable/anon key |
+| `CLOUDFLARE_API_TOKEN` | Cloudflare API token with permission to deploy to Pages |
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare account ID |
+
+Do not add a service-role/secret key to GitHub Actions deployment secrets. The browser build receives only the Supabase URL and public anon/publishable key.
+
+## Deploy
+
+1. Open **Actions → Deploy Cloudflare Pages**.
+2. Select **Run workflow** on `main`.
+3. Wait for dependency installation, production build and Pages deployment to complete.
+4. Open the deployment URL printed by Wrangler.
+5. Test signup, login, password reset, course enrollment, lesson access, PDF download and a complete mock-test attempt using real hosted Supabase accounts.
+
+The workflow is manual by design: it will not publish a build until the owner has configured the four secrets and created the Pages project.
+
+## Important production checks
+
+- Create a real admin account and assign the admin role only through the trusted database function; public signup must never grant privileged roles.
+- Replace all local demo content and demo credentials before sharing the site.
+- Confirm the production Auth redirect URLs and email provider settings.
+- Review Supabase quotas, backups and database capacity before accepting students.
+- Run browser end-to-end and concurrent-user load tests before claiming support for 200–500 simultaneous students. A passing local integration suite does not establish that capacity.
+
+
+
+==========================================================================================
+FILE: docs/free-tier-limits.md
+==========================================================================================
+# Free-tier limits and verification
+
+Last checked: 2026-12-08. Values are from official provider documentation. Account-specific signup and card-verification behaviour must still be tested by the repository owner before creating hosted projects. No payment method or paid plan is part of this build.
+
+## Cloudflare Pages Free
+- 500 builds per month; one concurrent build.
+- 20,000 files per site.
+- 25 MiB maximum individual static asset.
+- Up to 100 custom domains per project.
+- Deployment retention is 30 days, with the 100 most recent deployments retained.
+Source: https://developers.cloudflare.com/pages/platform/limits/
+
+## Supabase Free
+- Two active free projects per account/organization allocation.
+- 500 MB database size per project.
+- Shared compute: 500 MB RAM.
+- 50,000 monthly active users included.
+- 1 GB Storage.
+- 5 GB egress and 5 GB cached egress.
+- 500,000 Edge Function invocations.
+- 2 million Realtime messages.
+- 200 peak concurrent Realtime connections.
+- Free projects can pause after one week of insufficient database activity.
+- Automatic backups are not included on Free.
+Sources:
+- https://supabase.com/pricing
+- https://supabase.com/docs/guides/platform/billing-on-supabase
+- https://supabase.com/docs/guides/platform/free-project-pausing
+- https://supabase.com/docs/guides/realtime/limits
+- https://supabase.com/docs/guides/deployment/going-into-prod
+
+## Engineering implications
+- Do not use Supabase Realtime as the live test-answer transport for 500 simultaneous learners: documented Free concurrent connection limit is 200.
+- A 500-user simultaneous exam is not guaranteed by Free. Database compute, connection pooling, write throughput, egress, storage and quotas must be load-tested.
+- Keep video bytes on YouTube; do not upload videos to Supabase Storage.
+- Keep PDFs/images small and monitor storage/egress.
+- Supabase Free inactivity pausing and lack of automatic backups are operational risks. Document export/restore procedures.
+- Never promise production readiness or 500-user capacity based only on plan quotas.
+
+## Card requirement
+Official public pricing/docs describe free tiers but do not guarantee a no-card signup path for every region/account. Verify signup manually before provisioning. Stop if a payment card or paid-plan activation is requested.
+
+
+
+==========================================================================================
+FILE: docs/phase-status.md
+==========================================================================================
+# Delivery status
+
+A feature is marked complete only when the relevant implementation and automated checks pass. The database integration workflow is being used to validate migrations, seed data, RLS and test RPCs on a clean local Supabase stack.
+
+## Phase 0 — foundation
+
+- [x] Repository and main branch established.
+- [x] React + TypeScript + Vite starter and responsive application shell.
+- [x] Tailwind/PostCSS configuration.
+- [x] Supabase browser client uses only public VITE_ environment variables.
+- [x] Architecture, free-tier constraints and local setup documented.
+- [x] CI typecheck, lint, unit tests, production build and high/critical dependency audit gate.
+- [x] Supabase CLI migration validation added to CI.
+- [ ] Commit a reproducible npm lockfile.
+- [x] Complete clean-stack seed and integration CI run (all migrations, demo seeding and backend checks passed).
+
+## Phase 1 — authentication, roles and catalog
+
+- [x] Signup, login, logout, password reset and profile bootstrap.
+- [x] Database-backed student, teacher and admin roles.
+- [x] Admin-only role changes through an audited database function.
+- [x] Course catalog, course creation, publish/unpublish and student enrollment.
+- [x] RLS policies for profiles, courses, subjects, topics and enrollments.
+- [x] Role-aware student, teacher and admin course workspace.
+- [x] Subject and topic authoring UI.
+- [x] RLS negative tests run in CI for profile privacy, role escalation, answer-key isolation, enrollment privacy and draft-course visibility.
+
+## Phase 2 — learning content
+
+- [x] Database schema for YouTube lessons, live sessions and private PDF resources.
+- [x] Private Storage buckets and enrollment/ownership policies.
+- [x] Local demo lesson, live-session statuses and PDF note fixtures.
+- [x] Student course-content viewer and teacher content-authoring UI for YouTube lessons, live sessions, PDF notes and announcements.
+- [x] Client-side PDF signature/size validation and private signed-download flow.
+- [ ] Server-side upload validation and upload UI tests.
+
+## Phase 3 — question bank
+
+- [x] Question, option, answer-key and import-batch schema.
+- [x] Server-side protection of answer keys from student queries.
+- [x] Publish-time question validation and protection against editing questions used by published/active tests.
+- [x] Local demo seed for 200 questions across eight topics.
+- [x] Teacher manual question authoring with options, answer keys, explanations and scoring.
+- [x] Test builder with question selection, sections and publish/unpublish.
+- [ ] Question edit/delete UI and CSV/XLSX preview, validation, atomic import and undo workflow.
+
+## Phase 4 — test engine
+
+- [x] Test, section, question assignment, attempt and answer schema.
+- [x] Server-authoritative start/resume, autosave, submit, grading, answer review and ranking RPCs.
+- [x] Student timed test runner with question navigation, review flags, autosave and results.
+- [x] Local demo seed for two published tests.
+- [ ] Teacher test-builder UI and section/question assignment.
+- [ ] Browser end-to-end tests and concurrent load tests.
+
+## Phase 5 — administration and delivery
+
+- [x] Admin role-management UI.
+- [x] Announcements and activity-log schema.
+- [x] Role changes recorded in the activity log.
+- [x] Admin metrics dashboard and recent activity/audit viewer.
+- [x] Activity events for course, enrollment, question, test, lesson, live-session, resource and announcement changes.
+- [ ] Accessibility and security review.
+- [ ] 100/200/300/500-user performance testing.
+- [x] Cloudflare Pages SPA fallback, baseline security headers and manual deployment workflow/runbook.
+- [ ] Hosted Supabase/Cloudflare project configuration, production deployment and live smoke test (requires owner credentials).
+
+## Current limitations
+
+The current free-tier architecture is for development and a constrained demo. It is not certified for 200–500 simultaneous exam takers. Supabase/Cloudflare account provisioning and deployment are not performed until the owner supplies their own account configuration; no service-role key belongs in the frontend.
+
+
+
+==========================================================================================
+FILE: docs/security-test-matrix.md
+==========================================================================================
+# Security test matrix
+
+Every database table and Storage bucket must have an explicit policy. Expected access must be tested using real authenticated sessions, not inferred from UI visibility.
+
+| Actor | Own profile | Other profile | Published course | Draft owned course | Other teacher's draft | Own enrollment | Other student's enrollment | Answer key before submit |
+|---|---|---|---|---|---|---|---|---|
+| Anonymous | Deny | Deny | Deny | Deny | Deny | Deny | Deny | Deny |
+| Student A | Read; update name only | Deny | Read | Deny | Deny | Read | Deny | Deny |
+| Student B | Read; update name only | Deny | Read | Deny | Deny | Read | Deny | Deny |
+| Teacher A | Read; update name only | Deny | Read | Manage own | Deny | Read own course roster | Deny | Never through student endpoints |
+| Teacher B | Read; update name only | Deny | Read | Deny | Manage own | Read own course roster | Deny | Never through student endpoints |
+| Admin | Read | Read | Read | Manage all | Manage all | Read | Read | Only through trusted grading/review path |
+
+## Required negative tests
+
+- Student cannot update their own role, active flag, scores, attempt status, timestamps or enrollment.
+- Student cannot read question_keys, another student's attempts/answers, draft content or non-enrolled private files.
+- Teacher cannot edit another teacher's content or view unrelated course analytics.
+- Role promotion/demotion is only possible through an admin-authorized server-side function and is audit logged.
+- Anonymous requests cannot read application tables or private Storage objects.
+- Test start, autosave and submit reject attempts outside their allowed state.
+- Repeated submit returns the same persisted result; concurrent submit cannot double-grade.
+- Untrusted HTML/script payloads render as inert text.
+
+This matrix is a specification until the corresponding database tests are implemented and executed.
+
+
+
+==========================================================================================
+FILE: eslint.config.js
+==========================================================================================
+import js from '@eslint/js'
+import globals from 'globals'
+import tseslint from 'typescript-eslint'
+import reactHooks from 'eslint-plugin-react-hooks'
+import reactRefresh from 'eslint-plugin-react-refresh'
+
+export default tseslint.config(
+  { ignores: ['dist', 'node_modules', 'coverage'] },
+  js.configs.recommended,
+  ...tseslint.configs.recommended,
+  {
+    files: ['**/*.{ts,tsx}'],
+    languageOptions: { globals: { ...globals.browser, ...globals.node } },
+    plugins: { 'react-hooks': reactHooks, 'react-refresh': reactRefresh },
+    rules: {
+      ...reactHooks.configs.recommended.rules,
+      'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
+    },
+  },
+  {
+    files: ['**/*.mjs'],
+    languageOptions: { globals: { ...globals.node } },
+  },
+)
+
+
+
+==========================================================================================
+FILE: index.html
+==========================================================================================
+<!doctype html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><meta name="theme-color" content="#f7f8fc"/><meta name="description" content="MathMantra — focused preparation for competitive exams."/><title>MathMantra — Learn with direction</title></head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>
+
+
+==========================================================================================
+FILE: package.json
+==========================================================================================
+{
+  "name": "mathmantra",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -b --pretty",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "seed:local": "node scripts/seed-local.mjs",
+    "test:integration": "node scripts/test-local.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.0",
+    "lucide-react": "1.85.0",
+    "react": "19.2.7",
+    "react-dom": "19.2.7",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "@types/node": "22.19.20",
+    "@types/react": "19.2.17",
+    "@types/react-dom": "19.2.3",
+    "@vitejs/plugin-react": "4.3.4",
+    "autoprefixer": "10.4.20",
+    "eslint": "9.39.5",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "eslint-plugin-react-refresh": "0.5.2",
+    "globals": "16.5.0",
+    "postcss": "8.5.34",
+    "tailwindcss": "3.4.17",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.75.0",
+    "vite": "6.4.6",
+    "vitest": "5.1.2"
+  }
+}
+
+
+==========================================================================================
+FILE: postcss.config.js
+==========================================================================================
+export default { plugins: { tailwindcss: {}, autoprefixer: {} } }
