@@ -39,7 +39,9 @@ create policy subjects_read_published_or_manager on public.subjects
   for select to authenticated using (
     (status = 'published' and exists (
       select 1 from public.courses c
+      join public.enrollments e on e.course_id = c.id
       where c.id = subjects.course_id and c.status = 'published'
+        and e.user_id = auth.uid() and e.status = 'active'
     ))
     or public.owns_course(subjects.course_id)
   );
