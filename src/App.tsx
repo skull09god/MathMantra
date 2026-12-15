@@ -55,8 +55,14 @@ export default function App() {
       if (!active) return
       setSession(nextSession)
       if (event === 'PASSWORD_RECOVERY') setAuthMode('new-password')
-      if (nextSession) window.setTimeout(() => { if (active) void loadProfile(nextSession.user.id) }, 0)
-      else setProfile(null)
+      if (nextSession) {
+        setProfile(current => current?.id === nextSession.user.id ? current : null)
+        setProfileLoading(true)
+        window.setTimeout(() => { if (active) void loadProfile(nextSession.user.id) }, 0)
+      } else {
+        setProfile(null)
+        setProfileLoading(false)
+      }
     })
     return () => { active = false; subscription.unsubscribe() }
   }, [])
@@ -96,9 +102,9 @@ export default function App() {
     setBusy(false)
   }
 
-  if (!authReady || profileLoading) return <main className="auth-shell"><div className="auth-card"><span className="brand-mark"><GraduationCap size={22}/></span><p>Loading your MathMantra workspace…</p></div></main>
+  if (!authReady || profileLoading || (session && profile?.id !== session.user.id)) return <main className="auth-shell"><div className="auth-card"><span className="brand-mark"><GraduationCap size={22}/></span><p>Loading your MathMantra workspace…</p></div></main>
 
-  if (session && profile?.is_active && supabase) return <main className="page-shell">
+  if (session && profile?.id === session.user.id && profile.is_active && supabase) return <main className="page-shell">
     <header className="topbar"><a className="brand" href="/" aria-label="MathMantra home"><span className="brand-mark"><GraduationCap size={21}/></span>MathMantra</a><div className="user-menu"><span>{profile.full_name || session.user.email} · {profile.role}</span><button className="secondary-button" onClick={signOut} disabled={busy}><LogOut size={15}/>Sign out</button></div></header>
     <section className="hero"><div className="eyebrow">{profile.role.toUpperCase()} WORKSPACE</div><h1>Welcome back,<br/><span>{profile.full_name || 'learner'}.</span></h1><p className="hero-copy">Your account is connected. Explore published courses, manage your teaching content, or administer platform access below.</p><div className="status-line"><span className="status-dot"/>Signed in as {session.user.email}</div></section>
     {error && <p className="form-error" role="alert">{error}</p>}
