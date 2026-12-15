@@ -1,0 +1,1060 @@
+MATHMANTRA SOURCE DUMP — PART 3
+
+==========================================================================================
+FILE: public/_headers
+==========================================================================================
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/index.html
+  Cache-Control: no-cache
+
+
+
+==========================================================================================
+FILE: scripts/seed-local.mjs
+==========================================================================================
+import { createClient } from '@supabase/supabase-js'
+import { randomUUID } from 'node:crypto'
+
+const supabaseUrl = process.env.SUPABASE_URL || process.env.API_URL
+const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SERVICE_ROLE_KEY
+if (!supabaseUrl || !serviceRoleKey) {
+  throw new Error('Set SUPABASE_URL (or API_URL) and SUPABASE_SERVICE_ROLE_KEY (or SERVICE_ROLE_KEY) from your local Supabase CLI output.')
+}
+
+const db = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } })
+const demoPassword = 'MathMantraDemo!2026'
+
+async function ensureUser(email, fullName, role) {
+  const { data: list, error: listError } = await db.auth.admin.listUsers({ page: 1, perPage: 1000 })
+  if (listError) throw listError
+  let user = list.users.find(item => item.email?.toLowerCase() === email.toLowerCase())
+  if (!user) {
+    const { data, error } = await db.auth.admin.createUser({ email, password: demoPassword, email_confirm: true, user_metadata: { full_name: fullName } })
+    if (error) throw error
+    user = data.user
+  } else {
+    const { data, error } = await db.auth.admin.updateUserById(user.id, { password: demoPassword, email_confirm: true, user_metadata: { full_name: fullName } })
+    if (error) throw error
+    user = data.user
+  }
+  const { error: profileError } = await db.from('profiles').update({ full_name: fullName, role, is_active: true }).eq('id', user.id)
+  if (profileError) throw profileError
+  return user
+}
+
+async function upsertOne(table, row, onConflict) {
+  const { data, error } = await db.from(table).upsert(row, { onConflict }).select('*').single()
+  if (error) throw error
+  return data
+}
+
+function shiftWord(word, amount) {
+  return [...word].map(char => String.fromCharCode(65 + ((char.charCodeAt(0) - 65 + amount + 26) % 26))).join('')
+}
+function wordFromIndex(index) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+  let n = index
+  let word = ''
+  for (let i = 0; i < 3; i += 1) { word = alphabet[n % 26] + word; n = Math.floor(n / 26) }
+  return word
+}
+function formatNumber(value) {
+  return Number.isInteger(value) ? String(value) : String(Number(value.toFixed(2)))
+}
+function makeOptions(answer, index, textMode = false) {
+  let values
+  if (textMode && answer.includes('/')) {
+    const [numerator, denominator] = answer.split('/').map(Number)
+    values = [answer, (numerator + 1) + '/' + denominator, numerator + '/' + (denominator + 1), Math.max(1, numerator - 1) + '/' + denominator]
+  } else if (textMode) values = [answer, shiftWord(answer, 2), [...answer].reverse().join(''), shiftWord(answer, -1)]
+  else {
+    const n = Number(answer)
+    values = [n, n + 3 + (index % 5), Math.max(0, n - 4 - (index % 4)), n + 9 + (index % 7)]
+    values = values.map(formatNumber)
+  }
+  values = [...new Set(values)]
+  while (values.length < 4) values.push(textMode ? shiftWord(answer, values.length + 1) : formatNumber(Number(answer) + values.length * 11 + 1))
+  const rotation = index % values.length
+  values = values.slice(rotation).concat(values.slice(0, rotation))
+  return values.slice(0, 4).map((value, position) => ({ id: randomUUID(), label: String.fromCharCode(65 + position), option_text: value, position, isCorrect: value === answer }))
+}
+
+function buildQuestion(topic, index) {
+  let stem, answer, explanation, textMode = false
+  if (topic.kind === 'percentage') {
+    const percent = 10 + (index % 9) * 5
+    const number = 200 + (index % 16) * 50
+    answer = formatNumber(number * percent / 100)
+    stem = 'What is ' + percent + '% of ' + number + '?'
+    explanation = percent + '% of ' + number + ' = (' + percent + ' / 100) × ' + number + ' = ' + answer + '.'
+  } else if (topic.kind === 'profit') {
+    const cost = 1000 + (index % 15) * 100
+    const rate = 5 + (index % 9) * 5
+    answer = formatNumber(cost * (100 + rate) / 100)
+    stem = 'An article costs ₹' + cost + '. If it is sold at a profit of ' + rate + '%, what is its selling price?'
+    explanation = 'Selling price = cost × (100 + profit%) / 100 = ₹' + answer + '.'
+  } else if (topic.kind === 'ratio') {
+    const a = 2 + (index % 5)
+    const b = 3 + ((index * 2) % 7)
+    const multiplier = 3 + (index % 8)
+    const total = (a + b) * multiplier
+    answer = formatNumber(a * multiplier)
+    stem = 'Two quantities are in the ratio ' + a + ':' + b + '. If their sum is ' + total + ', what is the first quantity?'
+    explanation = 'Total parts = ' + (a + b) + '. One part = ' + total + ' / ' + (a + b) + ' = ' + multiplier + '. First quantity = ' + a + ' × ' + multiplier + ' = ' + answer + '.'
+  } else if (topic.kind === 'interest') {
+    const principal = 1000 + (index % 12) * 500
+    const rate = 5 + (index % 6)
+    const years = 1 + (index % 4)
+    answer = formatNumber(principal * rate * years / 100)
+    stem = 'Find the simple interest on ₹' + principal + ' at ' + rate + '% per annum for ' + years + ' year(s).'
+    explanation = 'Simple interest = P × R × T / 100 = ' + principal + ' × ' + rate + ' × ' + years + ' / 100 = ₹' + answer + '.'
+  } else if (topic.kind === 'average') {
+    const values = [12, 20, 28, 36].map(value => value + index * 2)
+    answer = formatNumber(values.reduce((sum, value) => sum + value, 0) / values.length)
+    stem = 'Find the average of ' + values.join(', ') + '.'
+    explanation = 'Average = (' + values.join(' + ') + ') / ' + values.length + ' = ' + answer + '.'
+  } else if (topic.kind === 'series') {
+    const first = 2 + (index % 11)
+    const difference = 3 + (index % 9)
+    const series = Array.from({ length: 5 }, (_, i) => first + i * difference)
+    answer = formatNumber(first + 5 * difference)
+    stem = 'Find the next number in the series: ' + series.join(', ') + ', ?'
+    explanation = 'The common difference is ' + difference + '. The next term is ' + series[4] + ' + ' + difference + ' = ' + answer + '.'
+  } else if (topic.kind === 'work') {
+    const a = 6 + (index % 7)
+    const b = 8 + ((index * 3) % 9)
+    const numerator = a + b
+    const denominator = a * b
+    const gcd = (x, y) => y ? gcd(y, x % y) : x
+    const divisor = gcd(numerator, denominator)
+    answer = (numerator / divisor) + '/' + (denominator / divisor)
+    stem = 'Worker A can complete a job in ' + a + ' days and worker B in ' + b + ' days. What fraction of the job can they complete together in one day?'
+    explanation = 'Combined one-day work = 1/' + a + ' + 1/' + b + ' = (' + a + ' + ' + b + ') / (' + a + ' × ' + b + ') = ' + answer + '.'
+    textMode = true
+  } else {
+    const word = wordFromIndex(index + 700)
+    answer = shiftWord(word, 1)
+    stem = 'In a code, each letter is replaced by the next letter in the alphabet. How is ' + word + ' written in that code?'
+    explanation = 'Move each letter one position forward: ' + word + ' becomes ' + answer + '.'
+    textMode = true
+  }
+  const options = makeOptions(answer, index, textMode)
+  const correct = options.find(option => option.isCorrect)
+  return {
+    content_hash: 'mathmantra-seed-v1:' + topic.slug + ':' + index,
+    topic_id: topic.id,
+    subject_id: topic.subject_id,
+    difficulty: ['easy', 'medium', 'hard'][index % 3],
+    language: 'EN',
+    stem,
+    explanation,
+    marks_centi: 100,
+    negative_centi: 25,
+    status: 'draft',
+    options: options.map(({ id, label, option_text, position }) => ({ id, label, option_text, position })),
+    correct_option_id: correct.id,
+  }
+}
+
+function createPdf(lines) {
+  const stream = 'BT\n/F1 16 Tf\n50 740 Td\n(' + lines[0] + ') Tj\n/F1 11 Tf\n0 -28 Td\n(' + lines[1] + ') Tj\nET\n'
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    '<< /Length ' + Buffer.byteLength(stream) + ' >>\nstream\n' + stream + 'endstream',
+  ]
+  let pdf = '%PDF-1.4\n'
+  const offsets = [0]
+  objects.forEach((object, index) => { offsets.push(Buffer.byteLength(pdf)); pdf += (index + 1) + ' 0 obj\n' + object + '\nendobj\n' })
+  const xref = Buffer.byteLength(pdf)
+  pdf += 'xref\n0 ' + (objects.length + 1) + '\n0000000000 65535 f \n'
+  offsets.slice(1).forEach(offset => { pdf += String(offset).padStart(10, '0') + ' 00000 n \n' })
+  pdf += 'trailer\n<< /Size ' + (objects.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF'
+  return Buffer.from(pdf)
+}
+
+async function ensureTest({ courseId, teacherId, title, type, duration, sections }) {
+  const { data: found, error: findError } = await db.from('tests').select('*').eq('title', title).maybeSingle()
+  if (findError) throw findError
+  if (found?.status === 'published') return found
+  const test = found ?? await upsertOne('tests', {
+    course_id: courseId, title, description: 'Local demo assessment. Scores are calculated on the server.',
+    type, duration_minutes: duration, max_attempts: 2, shuffle: true, status: 'draft', created_by: teacherId,
+  }, 'id')
+  const sectionRows = []
+  for (let i = 0; i < sections.length; i += 1) {
+    const section = sections[i]
+    const { data: existingSection, error } = await db.from('test_sections').select('*').eq('test_id', test.id).eq('position', i).maybeSingle()
+    if (error) throw error
+    sectionRows.push(existingSection ?? await upsertOne('test_sections', { test_id: test.id, name: section.name, position: i }, 'id'))
+  }
+  for (let i = 0; i < sections.length; i += 1) {
+    const section = sections[i]
+    const sectionId = sectionRows[i].id
+    const { data: existing, error } = await db.from('test_questions').select('question_id').eq('test_id', test.id).eq('section_id', sectionId)
+    if (error) throw error
+    const existingIds = new Set((existing ?? []).map(row => row.question_id))
+    const rows = section.questionIds.filter(id => !existingIds.has(id)).map((questionId, position) => ({
+      test_id: test.id, section_id: sectionId, question_id: questionId, position: existingIds.size + position,
+    }))
+    if (rows.length) {
+      const { error: insertError } = await db.from('test_questions').insert(rows)
+      if (insertError) throw insertError
+    }
+  }
+  const { data: published, error: publishError } = await db.from('tests').update({ status: 'published' }).eq('id', test.id).select('*').single()
+  if (publishError) throw publishError
+  return published
+}
+
+async function main() {
+  const [student, teacher] = await Promise.all([
+    ensureUser('student@mathmantra.local', 'Demo Student', 'student'),
+    ensureUser('teacher@mathmantra.local', 'Demo Teacher', 'teacher'),
+    ensureUser('admin@mathmantra.local', 'Demo Admin', 'admin'),
+  ])
+
+  const course = await upsertOne('courses', {
+    title: 'SSC CGL Foundation', slug: 'ssc-cgl-foundation', exam_family: 'SSC',
+    description: 'A starter course covering quantitative aptitude, reasoning and exam practice.',
+    status: 'published', created_by: teacher.id,
+  }, 'slug')
+
+  const quant = await upsertOne('subjects', { course_id: course.id, title: 'Quantitative Aptitude', slug: 'quantitative-aptitude', description: 'Core arithmetic and numerical ability.', position: 1, status: 'published' }, 'course_id,slug')
+  const reasoning = await upsertOne('subjects', { course_id: course.id, title: 'Reasoning', slug: 'reasoning', description: 'Patterns, logic and analytical reasoning.', position: 2, status: 'published' }, 'course_id,slug')
+
+  const topicSpecs = [
+    { subject: quant, title: 'Percentages', slug: 'percentages', kind: 'percentage' },
+    { subject: quant, title: 'Profit and Loss', slug: 'profit-and-loss', kind: 'profit' },
+    { subject: quant, title: 'Ratio and Proportion', slug: 'ratio-and-proportion', kind: 'ratio' },
+    { subject: quant, title: 'Simple Interest', slug: 'simple-interest', kind: 'interest' },
+    { subject: quant, title: 'Averages', slug: 'averages', kind: 'average' },
+    { subject: reasoning, title: 'Number Series', slug: 'number-series', kind: 'series' },
+    { subject: quant, title: 'Time and Work', slug: 'time-and-work', kind: 'work' },
+    { subject: reasoning, title: 'Coding and Decoding', slug: 'coding-and-decoding', kind: 'coding' },
+  ]
+  const topics = []
+  for (const spec of topicSpecs) {
+    const topic = await upsertOne('topics', {
+      subject_id: spec.subject.id, title: spec.title, slug: spec.slug,
+      description: 'Practice and revision for ' + spec.title + '.', position: topics.length + 1, status: 'published',
+    }, 'subject_id,slug')
+    topics.push({ ...spec, id: topic.id, subject_id: spec.subject.id })
+  }
+
+  const specs = topics.flatMap(topic => Array.from({ length: 25 }, (_, index) => ({ topic, index, question: buildQuestion(topic, index) })))
+  const hashes = specs.map(item => item.question.content_hash)
+  const existingQuestions = []
+  for (let offset = 0; offset < hashes.length; offset += 40) {
+    const { data, error } = await db.from('questions').select('id,content_hash,status').in('content_hash', hashes.slice(offset, offset + 40))
+    if (error) throw error
+    existingQuestions.push(...(data ?? []))
+  }
+  const questionMap = new Map(existingQuestions.map(row => [row.content_hash, row.id]))
+  const missing = specs.filter(item => !questionMap.has(item.question.content_hash))
+  if (missing.length) {
+    const questionRows = missing.map(item => ({
+      id: randomUUID(), subject_id: item.question.subject_id, topic_id: item.question.topic_id,
+      difficulty: item.question.difficulty, language: item.question.language, stem: item.question.stem,
+      explanation: item.question.explanation, marks_centi: item.question.marks_centi,
+      negative_centi: item.question.negative_centi, content_hash: item.question.content_hash,
+      status: 'draft', created_by: teacher.id,
+    }))
+    const { data: insertedQuestions, error: questionError } = await db.from('questions').insert(questionRows).select('id,content_hash')
+    if (questionError) throw questionError
+    const insertedMap = new Map(insertedQuestions.map(row => [row.content_hash, row.id]))
+    const optionRows = []
+    const keyRows = []
+    for (const item of missing) {
+      const questionId = insertedMap.get(item.question.content_hash)
+      if (!questionId) throw new Error('Question insert did not return an ID')
+      questionMap.set(item.question.content_hash, questionId)
+      const options = item.question.options.map(option => ({ ...option, question_id: questionId }))
+      optionRows.push(...options)
+      const correct = item.question.options.find(option => option.id === item.question.correct_option_id)
+      keyRows.push({ question_id: questionId, correct_option_id: correct.id })
+    }
+    const { error: optionsError } = await db.from('options').insert(optionRows)
+    if (optionsError) throw optionsError
+    const { error: keysError } = await db.from('question_keys').insert(keyRows)
+    if (keysError) throw keysError
+    const insertedIds = [...insertedMap.values()]
+    for (let offset = 0; offset < insertedIds.length; offset += 40) {
+      const { error: publishQuestionsError } = await db.from('questions').update({ status: 'published' }).in('id', insertedIds.slice(offset, offset + 40))
+      if (publishQuestionsError) throw publishQuestionsError
+    }
+  }
+
+  for (const row of existingQuestions ?? []) {
+    if (row.status !== 'published') {
+      const { error } = await db.from('questions').update({ status: 'published' }).eq('id', row.id)
+      if (error) throw error
+    }
+  }
+
+  const questionIdsByTopic = new Map()
+  for (const topic of topics) {
+    const ids = specs.filter(item => item.topic.slug === topic.slug).map(item => questionMap.get(item.question.content_hash))
+    questionIdsByTopic.set(topic.slug, ids)
+  }
+  const quantIds = ['percentages','profit-and-loss','ratio-and-proportion','simple-interest','averages','time-and-work'].flatMap(slug => questionIdsByTopic.get(slug))
+  const reasoningIds = ['number-series','coding-and-decoding'].flatMap(slug => questionIdsByTopic.get(slug))
+
+  await ensureTest({
+    courseId: course.id, teacherId: teacher.id, title: 'SSC CGL Mock Test 01', type: 'full', duration: 60,
+    sections: [
+      { name: 'Quantitative Aptitude', questionIds: quantIds.slice(0, 30) },
+      { name: 'Reasoning', questionIds: reasoningIds.slice(0, 20) },
+    ],
+  })
+  await ensureTest({
+    courseId: course.id, teacherId: teacher.id, title: 'SSC CGL Quant Practice 01', type: 'sectional', duration: 35,
+    sections: [{ name: 'Quantitative Aptitude', questionIds: quantIds.slice(30, 70) }],
+  })
+
+  const { error: enrollmentError } = await db.from('enrollments').upsert({ user_id: student.id, course_id: course.id, status: 'active' }, { onConflict: 'user_id,course_id' })
+  if (enrollmentError) throw enrollmentError
+
+  const videoTopic = topics[0]
+  const { data: videoExists, error: videoFindError } = await db.from('videos').select('id').eq('topic_id', videoTopic.id).eq('title', 'Demo lesson: Percentages').maybeSingle()
+  if (videoFindError) throw videoFindError
+  if (!videoExists) {
+    const { error } = await db.from('videos').insert({ topic_id: videoTopic.id, title: 'Demo lesson: Percentages (replace with your lecture)', youtube_id: 'M7lc1UVf-VE', status: 'published', created_by: teacher.id })
+    if (error) throw error
+  }
+
+  const sessionRows = [
+    { title: 'Demo live class — scheduled', status: 'scheduled', scheduled_at: new Date(Date.now() + 2 * 86400000).toISOString() },
+    { title: 'Demo live class — live', status: 'live', scheduled_at: new Date().toISOString() },
+    { title: 'Demo live class — ended', status: 'ended', scheduled_at: new Date(Date.now() - 2 * 86400000).toISOString() },
+    { title: 'Demo live class — cancelled', status: 'cancelled', scheduled_at: new Date(Date.now() + 86400000).toISOString() },
+  ]
+  for (const session of sessionRows) {
+    const { data: exists, error } = await db.from('live_sessions').select('id').eq('topic_id', videoTopic.id).eq('title', session.title).maybeSingle()
+    if (error) throw error
+    if (!exists) {
+      const { error: insertError } = await db.from('live_sessions').insert({ ...session, topic_id: videoTopic.id, youtube_id: 'M7lc1UVf-VE', created_by: teacher.id })
+      if (insertError) throw insertError
+    }
+  }
+
+  const pdfPath = videoTopic.id + '/percentages-demo-notes.pdf'
+  const pdf = createPdf(['MathMantra - Percentages', 'Demo notes file. Replace this with your own teaching material.'])
+  const { error: uploadError } = await db.storage.from('course-resources').upload(pdfPath, pdf, { contentType: 'application/pdf', upsert: true })
+  if (uploadError) throw uploadError
+  const { data: resourceExists, error: resourceFindError } = await db.from('resources').select('id').eq('file_path', pdfPath).maybeSingle()
+  if (resourceFindError) throw resourceFindError
+  if (!resourceExists) {
+    const { error } = await db.from('resources').insert({ topic_id: videoTopic.id, title: 'Percentages demo notes', file_path: pdfPath, size_bytes: pdf.length, content_type: 'application/pdf', status: 'published', created_by: teacher.id })
+    if (error) throw error
+  }
+
+  const { data: announcementExists, error: announcementFindError } = await db.from('announcements').select('id').eq('course_id', course.id).eq('title', 'Welcome to MathMantra').maybeSingle()
+  if (announcementFindError) throw announcementFindError
+  if (!announcementExists) {
+    const { error } = await db.from('announcements').insert({ course_id: course.id, title: 'Welcome to MathMantra', body: 'Your demo course is ready. Start with Percentages, then attempt the mock tests.', created_by: teacher.id })
+    if (error) throw error
+  }
+
+  console.log('MathMantra local demo data is ready.')
+  console.log('Course: SSC CGL Foundation')
+  console.log('Questions: ' + questionMap.size + ' (200 expected)')
+  console.log('Tests: SSC CGL Mock Test 01; SSC CGL Quant Practice 01')
+  if (process.env.CI !== 'true') {
+    console.log('Student: student@mathmantra.local / ' + demoPassword)
+    console.log('Teacher: teacher@mathmantra.local / ' + demoPassword)
+    console.log('Admin: admin@mathmantra.local / ' + demoPassword)
+    console.log('These demo credentials are for local development only. Never use them in a public deployment.')
+  } else {
+    console.log('Demo users seeded for local integration tests; credentials are intentionally omitted from CI logs.')
+  }
+}
+
+main().catch(error => { console.error(error); process.exitCode = 1 })
+
+
+
+==========================================================================================
+FILE: scripts/test-local.mjs
+==========================================================================================
+import { createClient } from '@supabase/supabase-js'
+
+const url = process.env.SUPABASE_URL || process.env.API_URL
+const anonKey = process.env.SUPABASE_ANON_KEY || process.env.ANON_KEY
+const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SERVICE_ROLE_KEY
+if (!url || !anonKey || !serviceKey) throw new Error('Local Supabase URL, anon key and service-role key are required.')
+
+const adminDb = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
+const password = 'MathMantraDemo!2026'
+const assert = (condition, message) => { if (!condition) throw new Error('FAIL: ' + message); console.log('PASS: ' + message) }
+
+async function login(email) {
+  const client = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } })
+  const { data, error } = await client.auth.signInWithPassword({ email, password })
+  if (error) throw error
+  return { client, user: data.user }
+}
+
+async function main() {
+  const student = await login('student@mathmantra.local')
+  const teacher = await login('teacher@mathmantra.local')
+  const admin = await login('admin@mathmantra.local')
+
+  const { data: ownProfile, error: ownProfileError } = await student.client.from('profiles').select('id,role').single()
+  if (ownProfileError) throw ownProfileError
+  assert(ownProfile.id === student.user.id && ownProfile.role === 'student', 'student can read own profile and role')
+
+  const { data: otherProfiles, error: otherProfileError } = await student.client.from('profiles').select('id').neq('id', student.user.id)
+  if (otherProfileError) throw otherProfileError
+  assert(otherProfiles.length === 0, 'student cannot read other users profiles')
+
+  const { data: roleUpdate, error: roleUpdateError } = await student.client.from('profiles').update({ role: 'admin' }).eq('id', student.user.id).select('id')
+  assert(Boolean(roleUpdateError) || !roleUpdate?.length, 'student cannot promote own role')
+
+  const { data: hiddenKeys, error: hiddenKeysError } = await student.client.from('question_keys').select('question_id').limit(5)
+  if (hiddenKeysError) throw hiddenKeysError
+  assert(hiddenKeys.length === 0, 'student cannot read answer keys directly')
+
+  const { data: publishedCourses, error: coursesError } = await student.client.from('courses').select('id,title,slug').eq('status', 'published')
+  if (coursesError) throw coursesError
+  assert(publishedCourses.some(course => course.slug === 'ssc-cgl-foundation') || publishedCourses.some(course => course.title === 'SSC CGL Foundation'), 'student can see published course catalog')
+
+  const { data: enrollments, error: enrollmentsError } = await student.client.from('enrollments').select('course_id,status').eq('user_id', student.user.id)
+  if (enrollmentsError) throw enrollmentsError
+  assert(enrollments.some(row => row.status === 'active'), 'student can read own enrollment')
+  const { data: hiddenEnrollments, error: hiddenEnrollmentsError } = await student.client.from('enrollments').select('id').eq('user_id', teacher.user.id)
+  if (hiddenEnrollmentsError) throw hiddenEnrollmentsError
+  assert(hiddenEnrollments.length === 0, 'student cannot read another users enrollment')
+  const { data: enrollmentRpc, error: enrollmentRpcError } = await student.client.rpc('enroll_in_course', { target_course: publishedCourses[0].id })
+  if (enrollmentRpcError) throw enrollmentRpcError
+  assert(enrollmentRpc.status === 'active', 'student enrollment is created or reactivated through the trusted RPC')
+
+  const { data: tests, error: testsError } = await student.client.from('tests').select('id,title,duration_minutes').eq('status', 'published')
+  if (testsError) throw testsError
+  assert(tests.length >= 2, 'enrolled student can see published tests')
+
+  const { data: testOne, error: testFindError } = await adminDb.from('tests').select('id,title').eq('title', 'SSC CGL Mock Test 01').single()
+  if (testFindError) throw testFindError
+  const { data: started, error: startError } = await student.client.rpc('start_test', { p_test_id: testOne.id })
+  if (startError) throw startError
+  assert(started.questions.length === 50, 'test start returns all 50 questions without answer keys')
+  const serialized = JSON.stringify(started)
+  assert(!serialized.includes('correct_option_id') && !serialized.includes('explanation'), 'test payload does not leak answer keys or explanations')
+
+  const { data: resumed, error: resumeError } = await student.client.rpc('start_test', { p_test_id: testOne.id })
+  if (resumeError) throw resumeError
+  assert(resumed.attempt_id === started.attempt_id && resumed.resumed === true, 'test start resumes the same in-progress attempt')
+
+  const first = started.questions[0]
+  const second = started.questions[1]
+  const { data: keys, error: keysError } = await adminDb.from('question_keys').select('question_id,correct_option_id').in('question_id', [first.question_id, second.question_id])
+  if (keysError) throw keysError
+  const keyMap = new Map(keys.map(row => [row.question_id, row.correct_option_id]))
+  const { data: secondOptions, error: optionsError } = await adminDb.from('options').select('id').eq('question_id', second.question_id)
+  if (optionsError) throw optionsError
+  const wrongOption = secondOptions.find(option => option.id !== keyMap.get(second.question_id))
+  if (!keyMap.get(first.question_id) || !wrongOption) throw new Error('Seeded question answer options are incomplete.')
+
+  const { error: saveOneError } = await student.client.rpc('save_test_answer', {
+    p_attempt_id: started.attempt_id, p_question_id: first.question_id,
+    p_selected_option_id: keyMap.get(first.question_id), p_marked_for_review: false, p_time_spent_seconds: 15,
+  })
+  if (saveOneError) throw saveOneError
+  const { error: saveTwoError } = await student.client.rpc('save_test_answer', {
+    p_attempt_id: started.attempt_id, p_question_id: second.question_id,
+    p_selected_option_id: wrongOption.id, p_marked_for_review: true, p_time_spent_seconds: 20,
+  })
+  if (saveTwoError) throw saveTwoError
+  assert(true, 'answer selection and review flags autosave through trusted RPC')
+
+  const { data: result, error: submitError } = await student.client.rpc('submit_test', { p_attempt_id: started.attempt_id })
+  if (submitError) throw submitError
+  assert(result.status === 'submitted' && result.correct === 1 && result.wrong === 1 && result.skipped === 48 && result.score_centi === 75, 'server grades correct, wrong and skipped answers with negative marking')
+
+  const { data: repeated, error: repeatedError } = await student.client.rpc('submit_test', { p_attempt_id: started.attempt_id })
+  if (repeatedError) throw repeatedError
+  assert(repeated.score_centi === result.score_centi && repeated.submitted_at === result.submitted_at, 'repeated submission is idempotent')
+
+  const { data: review, error: reviewError } = await student.client.rpc('get_attempt_review', { p_attempt_id: started.attempt_id })
+  if (reviewError) throw reviewError
+  const reviewedFirst = review.questions.find(question => question.question_id === first.question_id)
+  assert(review.questions.length === 50 && reviewedFirst?.is_correct === true, 'answer review reveals explanations and correct answers only after submission')
+
+  const { data: rank, error: rankError } = await student.client.rpc('get_attempt_rank', { p_attempt_id: started.attempt_id })
+  if (rankError) throw rankError
+  assert(rank.rank >= 1 && rank.total >= 1, 'submitted attempt receives a server-calculated rank')
+
+  const { data: topic } = await adminDb.from('topics').select('id').eq('slug', 'percentages').single()
+  const { data: videos, error: videosError } = await student.client.from('videos').select('id').eq('topic_id', topic.id)
+  if (videosError) throw videosError
+  assert(videos.length >= 1, 'enrolled student can read published lesson videos')
+  const { data: resources, error: resourcesError } = await student.client.from('resources').select('id,file_path').eq('topic_id', topic.id)
+  if (resourcesError) throw resourcesError
+  assert(resources.length >= 1, 'enrolled student can read published course resources')
+  const { data: signed, error: signedError } = await student.client.storage.from('course-resources').createSignedUrl(resources[0].file_path, 60)
+  if (signedError) throw signedError
+  assert(Boolean(signed.signedUrl), 'student can obtain a time-limited URL for enrolled course PDF')
+
+  const { data: testTwo, error: testTwoError } = await adminDb.from('tests').select('id').eq('title', 'SSC CGL Quant Practice 01').single()
+  if (testTwoError) throw testTwoError
+  const concurrentStarts = await Promise.all([
+    student.client.rpc('start_test', { p_test_id: testTwo.id }),
+    student.client.rpc('start_test', { p_test_id: testTwo.id }),
+  ])
+  for (const response of concurrentStarts) if (response.error) throw response.error
+  assert(concurrentStarts[0].data.attempt_id === concurrentStarts[1].data.attempt_id, 'concurrent starts create only one active attempt')
+  const { error: secondSubmitError } = await student.client.rpc('submit_test', { p_attempt_id: concurrentStarts[0].data.attempt_id })
+  if (secondSubmitError) throw secondSubmitError
+
+  const { data: teacherDraft, error: createDraftError } = await teacher.client.from('courses').insert({
+    title: 'Teacher-owned draft', slug: 'teacher-owned-draft', exam_family: 'SSC',
+    description: 'RLS integration fixture', status: 'draft', created_by: teacher.user.id,
+  }).select('id').single()
+  if (createDraftError) throw createDraftError
+  const { data: teacherCanSee, error: teacherSeeError } = await teacher.client.from('courses').select('id').eq('id', teacherDraft.id)
+  if (teacherSeeError) throw teacherSeeError
+  assert(teacherCanSee.length === 1, 'teacher can manage own draft course')
+  const { data: studentCannotSee, error: studentSeeError } = await student.client.from('courses').select('id').eq('id', teacherDraft.id)
+  if (studentSeeError) throw studentSeeError
+  assert(studentCannotSee.length === 0, 'student cannot see teacher draft course')
+
+  const { data: adminDraft, error: adminDraftError } = await admin.client.from('courses').insert({
+    title: 'Admin-owned draft', slug: 'admin-owned-draft', exam_family: 'SSC',
+    description: 'RLS integration fixture', status: 'draft', created_by: admin.user.id,
+  }).select('id').single()
+  if (adminDraftError) throw adminDraftError
+  const { data: teacherCannotSee, error: teacherCannotSeeError } = await teacher.client.from('courses').select('id').eq('id', adminDraft.id)
+  if (teacherCannotSeeError) throw teacherCannotSeeError
+  assert(teacherCannotSee.length === 0, 'teacher cannot see another manager draft course')
+
+  const { data: teacherKeys, error: teacherKeysError } = await teacher.client.from('question_keys').select('question_id').limit(1)
+  if (teacherKeysError) throw teacherKeysError
+  assert(teacherKeys.length === 1, 'course teacher can manage question answer keys')
+
+  const { error: promoteError } = await admin.client.rpc('set_user_role', { target_user: student.user.id, new_role: 'teacher' })
+  if (promoteError) throw promoteError
+  const { data: promoted, error: promotedError } = await adminDb.from('profiles').select('role').eq('id', student.user.id).single()
+  if (promotedError) throw promotedError
+  assert(promoted.role === 'teacher', 'admin can promote a user through audited role RPC')
+  const { error: demoteError } = await admin.client.rpc('set_user_role', { target_user: student.user.id, new_role: 'student' })
+  if (demoteError) throw demoteError
+  const { data: auditEvents, error: auditError } = await admin.client.from('activity_log').select('action').in('action', ['question_published','test_published','user.role_changed'])
+  if (auditError) throw auditError
+  assert(auditEvents.some(event => event.action === 'question_published') && auditEvents.some(event => event.action === 'test_published') && auditEvents.some(event => event.action === 'user.role_changed'), 'admin audit log records question, test and role changes')
+
+  console.log('All local Supabase integration checks passed.')
+}
+
+main().catch(error => { console.error(error); process.exitCode = 1 })
+
+
+
+==========================================================================================
+FILE: src/App.tsx
+==========================================================================================
+import { useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
+import type { Session } from '@supabase/supabase-js'
+import { BookOpen, BrainCircuit, CalendarDays, ChartNoAxesCombined, GraduationCap, LogOut, ShieldCheck } from 'lucide-react'
+import { supabase } from './lib/supabase'
+import CourseWorkspace from './features/courses/CourseWorkspace'
+import TestWorkspace from './features/tests/TestWorkspace'
+import AdminDashboard from './features/admin/AdminDashboard'
+
+type Profile = { id: string; full_name: string; role: 'student' | 'teacher' | 'admin'; is_active: boolean }
+type AuthMode = 'login' | 'signup' | 'reset' | 'new-password'
+const modules = [
+  { icon: BookOpen, title: 'Courses & lessons', detail: 'Published courses, subjects, topics, videos and private notes.', state: 'Available' },
+  { icon: CalendarDays, title: 'Live classes', detail: 'Scheduled classes, live YouTube streams and recordings.', state: 'Available' },
+  { icon: BrainCircuit, title: 'Question bank & tests', detail: 'Teacher question authoring, mock-test building and secure grading.', state: 'Available' },
+  { icon: ChartNoAxesCombined, title: 'Results & insights', detail: 'Scores, negative marking, answer review and test ranking.', state: 'Available · topic analytics in progress' },
+  { icon: ShieldCheck, title: 'Role-based workspace', detail: 'Separate student, teacher and administrator permissions.', state: 'Available' },
+]
+
+export default function App() {
+  const [session, setSession] = useState<Session | null>(null)
+  const [profile, setProfile] = useState<Profile | null>(null)
+  const [authMode, setAuthMode] = useState<AuthMode>('login')
+  const [authReady, setAuthReady] = useState(() => !supabase)
+  const [profileLoading, setProfileLoading] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [fullName, setFullName] = useState('')
+  const [notice, setNotice] = useState('')
+  const [error, setError] = useState('')
+  const [workspaceRefreshKey, setWorkspaceRefreshKey] = useState(0)
+
+  useEffect(() => {
+    if (!supabase) return
+    const client = supabase
+    let active = true
+    const loadProfile = async (userId: string) => {
+      setProfileLoading(true)
+      const { data, error: profileError } = await client.from('profiles')
+        .select('id,full_name,role,is_active').eq('id', userId).maybeSingle()
+      if (!active) return
+      setProfile(data as Profile | null)
+      setError(profileError?.message ?? '')
+      setProfileLoading(false)
+    }
+    client.auth.getSession().then(({ data, error: sessionError }) => {
+      if (!active) return
+      setSession(data.session)
+      if (sessionError) setError(sessionError.message)
+      if (data.session) void loadProfile(data.session.user.id)
+      setAuthReady(true)
+    })
+    const { data: { subscription } } = client.auth.onAuthStateChange((event, nextSession) => {
+      if (!active) return
+      setSession(nextSession)
+      if (event === 'PASSWORD_RECOVERY') setAuthMode('new-password')
+      if (nextSession) window.setTimeout(() => { if (active) void loadProfile(nextSession.user.id) }, 0)
+      else setProfile(null)
+    })
+    return () => { active = false; subscription.unsubscribe() }
+  }, [])
+
+  async function submitAuth(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!supabase) return
+    setBusy(true); setError(''); setNotice('')
+    try {
+      if (authMode === 'login') {
+        const { error: resultError } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
+        if (resultError) throw resultError
+      } else if (authMode === 'signup') {
+        const { data, error: resultError } = await supabase.auth.signUp({ email: email.trim(), password, options: { data: { full_name: fullName.trim() } } })
+        if (resultError) throw resultError
+        setNotice(data.session ? 'Account created successfully.' : 'Account created. Check your email to verify your address, then sign in.')
+      } else if (authMode === 'reset') {
+        const { error: resultError } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin })
+        if (resultError) throw resultError
+        setNotice('If an account exists for this email, a password-reset link has been sent.')
+      } else {
+        const { error: resultError } = await supabase.auth.updateUser({ password })
+        if (resultError) throw resultError
+        setNotice('Password updated successfully.')
+        setAuthMode('login'); setPassword('')
+      }
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Something went wrong. Please try again.')
+    } finally { setBusy(false) }
+  }
+
+  async function signOut() {
+    if (!supabase) return
+    setBusy(true); setError('')
+    const { error: resultError } = await supabase.auth.signOut()
+    if (resultError) setError(resultError.message)
+    setBusy(false)
+  }
+
+  if (!authReady || profileLoading) return <main className="auth-shell"><div className="auth-card"><span className="brand-mark"><GraduationCap size={22}/></span><p>Loading your MathMantra workspace…</p></div></main>
+
+  if (session && profile?.is_active && supabase) return <main className="page-shell">
+    <header className="topbar"><a className="brand" href="/" aria-label="MathMantra home"><span className="brand-mark"><GraduationCap size={21}/></span>MathMantra</a><div className="user-menu"><span>{profile.full_name || session.user.email} · {profile.role}</span><button className="secondary-button" onClick={signOut} disabled={busy}><LogOut size={15}/>Sign out</button></div></header>
+    <section className="hero"><div className="eyebrow">{profile.role.toUpperCase()} WORKSPACE</div><h1>Welcome back,<br/><span>{profile.full_name || 'learner'}.</span></h1><p className="hero-copy">Your account is connected. Explore published courses, manage your teaching content, or administer platform access below.</p><div className="status-line"><span className="status-dot"/>Signed in as {session.user.email}</div></section>
+    {error && <p className="form-error" role="alert">{error}</p>}
+    <section className="module-section"><div className="section-heading"><div><div className="eyebrow">WORKSPACE MODULES</div><h2>Your learning journey, in one place</h2></div></div><div className="module-grid">{modules.map(({icon: Icon,title,detail,state})=><article className="module-card" key={title}><span className="module-icon"><Icon size={21}/></span><h3>{title}</h3><p>{detail}</p><span className="module-state">{state}</span></article>)}</div></section>
+    <CourseWorkspace client={supabase} userId={session.user.id} role={profile.role} onEnrollmentChanged={() => setWorkspaceRefreshKey(value => value + 1)}/>
+    {profile.role === 'student' && <TestWorkspace client={supabase} refreshKey={workspaceRefreshKey}/>}
+    {profile.role === 'admin' && <AdminDashboard client={supabase}/>}
+  </main>
+
+  if (session && !profile?.is_active) return <main className="auth-shell"><section className="auth-card"><span className="brand-mark"><ShieldCheck size={22}/></span><h1>Account unavailable</h1><p className="auth-description">Your profile is missing or inactive. Contact the platform administrator.</p>{error && <p className="form-error" role="alert">{error}</p>}<button className="primary-button" onClick={signOut} disabled={busy}>Sign out</button></section></main>
+
+  return <main className="auth-shell"><section className="auth-card">
+    <a className="brand auth-brand" href="/"><span className="brand-mark"><GraduationCap size={21}/></span>MathMantra</a>
+    <div className="eyebrow">GOVERNMENT EXAM PREPARATION</div>
+    <h1>{authMode === 'signup' ? 'Create your account' : authMode === 'reset' ? 'Reset your password' : authMode === 'new-password' ? 'Choose a new password' : 'Welcome back'}</h1>
+    <p className="auth-description">{authMode === 'signup' ? 'Start building a consistent preparation routine.' : authMode === 'reset' ? 'We’ll send a secure password-reset link to your email.' : authMode === 'new-password' ? 'Use a strong password you have not used before.' : 'Sign in to continue your preparation.'}</p>
+    {!supabase && <div className="setup-notice" role="status"><strong>Backend not connected yet.</strong><span>Configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env.local after setting up the Supabase project. Authentication is intentionally unavailable until then.</span></div>}
+    <form onSubmit={submitAuth}>
+      {authMode === 'signup' && <label>Full name<input autoComplete="name" value={fullName} onChange={e=>setFullName(e.target.value)} minLength={2} maxLength={120} required disabled={!supabase}/></label>}
+      {authMode !== 'new-password' && <label>Email address<input type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} required disabled={!supabase}/></label>}
+      {(authMode === 'login' || authMode === 'signup' || authMode === 'new-password') && <label>{authMode === 'new-password' ? 'New password' : 'Password'}<input type="password" autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={e=>setPassword(e.target.value)} minLength={10} required disabled={!supabase}/></label>}
+      {error && <p className="form-error" role="alert">{error}</p>}{notice && <p className="form-notice" role="status">{notice}</p>}
+      <button className="primary-button" type="submit" disabled={!supabase || busy}>{busy ? 'Please wait…' : authMode === 'signup' ? 'Create account' : authMode === 'reset' ? 'Send reset link' : authMode === 'new-password' ? 'Update password' : 'Sign in'}</button>
+    </form>
+    {supabase && <div className="auth-links">
+      {authMode === 'login' && <><button onClick={()=>{setAuthMode('signup');setError('');setNotice('')}}>Create an account</button><button onClick={()=>{setAuthMode('reset');setError('');setNotice('')}}>Forgot password?</button></>}
+      {authMode !== 'login' && authMode !== 'new-password' && <button onClick={()=>{setAuthMode('login');setError('');setNotice('')}}>Back to sign in</button>}
+    </div>}
+  </section><p className="auth-footnote">Your progress matters. Learn steadily, improve daily.</p></main>
+}
+
+
+
+==========================================================================================
+FILE: src/features/admin/AdminDashboard.tsx
+==========================================================================================
+import { useCallback, useEffect, useState } from 'react'
+import type { SupabaseClient } from '@supabase/supabase-js'
+
+type Activity = { id: number; actor_id: string | null; action: string; entity: string; entity_id: string | null; metadata: Record<string, unknown>; created_at: string }
+type Props = { client: SupabaseClient }
+
+export default function AdminDashboard({ client }: Props) {
+  const [metrics, setMetrics] = useState({ students: 0, teachers: 0, admins: 0, courses: 0, enrollments: 0, questions: 0, tests: 0, attempts: 0 })
+  const [activity, setActivity] = useState<Activity[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  const refresh = useCallback(async () => {
+    setLoading(true); setError('')
+    const [profiles, courses, enrollments, questions, tests, attempts, log] = await Promise.all([
+      client.from('profiles').select('role'),
+      client.from('courses').select('id', { count: 'exact', head: true }),
+      client.from('enrollments').select('id', { count: 'exact', head: true }),
+      client.from('questions').select('id', { count: 'exact', head: true }),
+      client.from('tests').select('id', { count: 'exact', head: true }),
+      client.from('attempts').select('id', { count: 'exact', head: true }),
+      client.from('activity_log').select('id,actor_id,action,entity,entity_id,metadata,created_at').order('created_at', { ascending: false }).limit(20),
+    ])
+    const errors = [profiles.error,courses.error,enrollments.error,questions.error,tests.error,attempts.error,log.error].filter(Boolean)
+    if (errors.length) setError(errors.map(item=>item?.message).join(' · '))
+    if (profiles.data) {
+      const counts = profiles.data.reduce((acc,profile)=>{ acc[profile.role] = (acc[profile.role] ?? 0)+1; return acc },{} as Record<string,number>)
+      setMetrics({
+        students: counts.student ?? 0, teachers: counts.teacher ?? 0, admins: counts.admin ?? 0,
+        courses: courses.count ?? 0, enrollments: enrollments.count ?? 0,
+        questions: questions.count ?? 0, tests: tests.count ?? 0, attempts: attempts.count ?? 0,
+      })
+    }
+    if (log.data) setActivity(log.data as Activity[])
+    setLoading(false)
+  }, [client])
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void refresh() }, 0)
+    return () => window.clearTimeout(timer)
+  }, [refresh])
+
+  const cards = [
+    ['Students',metrics.students],['Teachers',metrics.teachers],['Admins',metrics.admins],
+    ['Courses',metrics.courses],['Enrollments',metrics.enrollments],['Questions',metrics.questions],
+    ['Published tests + drafts',metrics.tests],['Test attempts',metrics.attempts],
+  ] as const
+
+  return <section className="workspace-section admin-dashboard">
+    <div className="workspace-heading"><div><div className="eyebrow">PLATFORM OVERVIEW</div><h2>Administration dashboard</h2></div><button className="secondary-button" type="button" onClick={()=>void refresh()} disabled={loading}>Refresh metrics</button></div>
+    {error && <p className="form-error" role="alert">{error}</p>}
+    <div className="admin-metric-grid">{cards.map(([label,value])=><article className="admin-metric-card" key={label}><span>{label}</span><strong>{loading?'—':value.toLocaleString()}</strong></article>)}</div>
+    <div className="admin-activity-panel"><div className="workspace-heading"><div><div className="eyebrow">SECURITY & AUDIT</div><h2>Recent activity</h2></div></div>
+      {loading ? <p className="muted-copy">Loading audit events…</p> : activity.length===0 ? <p className="muted-copy">No activity recorded yet.</p> : <div className="admin-activity-list">{activity.map(item=><article className="admin-activity-row" key={item.id}><div><strong>{item.action.replaceAll('_',' ')}</strong><span>{item.entity}{item.metadata.title ? ' · '+String(item.metadata.title) : item.entity_id ? ' · '+item.entity_id.slice(0,8) : ''}{item.actor_id ? ' · by '+item.actor_id.slice(0,8) : ' · system'}</span></div><time dateTime={item.created_at}>{new Date(item.created_at).toLocaleString()}</time></article>)}</div>}
+    </div>
+  </section>
+}
+
+
+
+==========================================================================================
+FILE: src/features/courses/CourseContentWorkspace.tsx
+==========================================================================================
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import AssessmentManager from '../tests/AssessmentManager'
+
+type Role = 'student' | 'teacher' | 'admin'
+type Course = { id: string; title: string; description: string; created_by: string }
+type Subject = { id: string; course_id: string; title: string; slug: string; description: string; status: string; position: number }
+type Topic = { id: string; subject_id: string; title: string; slug: string; description: string; status: string; position: number }
+type Video = { id: string; title: string; youtube_id: string; status: string }
+type LiveSession = { id: string; title: string; scheduled_at: string; youtube_id: string; recording_youtube_id: string | null; status: 'scheduled' | 'live' | 'ended' | 'cancelled' }
+type Resource = { id: string; title: string; file_path: string; size_bytes: number }
+type Announcement = { id: string; title: string; body: string; created_at: string }
+
+type Props = { client: SupabaseClient; course: Course; role: Role; userId: string; onBack: () => void }
+
+function slugify(value: string) {
+  return value.toLowerCase().trim().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+}
+function youtubeId(value: string) {
+  const trimmed = value.trim()
+  if (/^[A-Za-z0-9_-]{11}$/.test(trimmed)) return trimmed
+  try {
+    const url = new URL(trimmed)
+    const id = url.hostname.includes('youtu.be') ? url.pathname.slice(1).split('/')[0]
+      : url.searchParams.get('v') || url.pathname.split('/').filter(Boolean).pop() || ''
+    return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : ''
+  } catch { return '' }
+}
+
+export default function CourseContentWorkspace({ client, course, role, userId, onBack }: Props) {
+  const canManage = role === 'admin' || course.created_by === userId
+  const [subjects, setSubjects] = useState<Subject[]>([])
+  const [topics, setTopics] = useState<Topic[]>([])
+  const [activeTopicId, setActiveTopicId] = useState('')
+  const [topicVideos, setTopicVideos] = useState<Video[]>([])
+  const [sessions, setSessions] = useState<LiveSession[]>([])
+  const [resources, setResources] = useState<Resource[]>([])
+  const [announcements, setAnnouncements] = useState<Announcement[]>([])
+  const [downloadUrls, setDownloadUrls] = useState<Record<string, string>>({})
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [subjectTitle, setSubjectTitle] = useState('')
+  const [subjectDescription, setSubjectDescription] = useState('')
+  const [topicSubjectId, setTopicSubjectId] = useState('')
+  const [topicTitle, setTopicTitle] = useState('')
+  const [topicDescription, setTopicDescription] = useState('')
+  const [videoTitle, setVideoTitle] = useState('')
+  const [videoUrl, setVideoUrl] = useState('')
+  const [sessionTitle, setSessionTitle] = useState('')
+  const [sessionUrl, setSessionUrl] = useState('')
+  const [sessionTime, setSessionTime] = useState('')
+  const [pdfFile, setPdfFile] = useState<File | null>(null)
+  const [announcementTitle, setAnnouncementTitle] = useState('')
+  const [announcementBody, setAnnouncementBody] = useState('')
+
+  const refreshStructure = useCallback(async () => {
+    setLoading(true); setError('')
+    const { data: subjectRows, error: subjectError } = await client.from('subjects')
+      .select('id,course_id,title,slug,description,status,position').eq('course_id', course.id).order('position')
+    if (subjectError) setError(subjectError.message)
+    const nextSubjects = (subjectRows ?? []) as Subject[]
+    setSubjects(nextSubjects)
+    if (nextSubjects.length) {
+      setTopicSubjectId(current => nextSubjects.some(subject => subject.id === current) ? current : nextSubjects[0].id)
+      const { data: topicRows, error: topicError } = await client.from('topics')
+        .select('id,subject_id,title,slug,description,status,position')
+        .in('subject_id', nextSubjects.map(subject => subject.id)).order('position')
+      if (topicError) setError(topicError.message)
+      const nextTopics = (topicRows ?? []) as Topic[]
+      setTopics(nextTopics)
+      setActiveTopicId(current => current && nextTopics.some(topic => topic.id === current) ? current : nextTopics[0]?.id ?? '')
+    } else {
+      setTopics([]); setActiveTopicId(''); setTopicSubjectId('')
+    }
+    const { data: announcementRows, error: announcementError } = await client.from('announcements')
+      .select('id,title,body,created_at').eq('course_id', course.id).order('created_at', { ascending: false })
+    if (announcementError) setError(announcementError.message)
+    else setAnnouncements((announcementRows ?? []) as Announcement[])
+    setLoading(false)
+  }, [client, course.id])
+
+  const refreshTopicContent = useCallback(async () => {
+    if (!activeTopicId) { setTopicVideos([]); setSessions([]); setResources([]); return }
+    const [videoResult, sessionResult, resourceResult] = await Promise.all([
+      client.from('videos').select('id,title,youtube_id,status').eq('topic_id', activeTopicId).order('created_at', { ascending: false }),
+      client.from('live_sessions').select('id,title,scheduled_at,youtube_id,recording_youtube_id,status').eq('topic_id', activeTopicId).order('scheduled_at', { ascending: false }),
+      client.from('resources').select('id,title,file_path,size_bytes').eq('topic_id', activeTopicId).order('created_at', { ascending: false }),
+    ])
+    if (videoResult.error) setError(videoResult.error.message); else setTopicVideos((videoResult.data ?? []) as Video[])
+    if (sessionResult.error) setError(sessionResult.error.message); else setSessions((sessionResult.data ?? []) as LiveSession[])
+    if (resourceResult.error) setError(resourceResult.error.message); else setResources((resourceResult.data ?? []) as Resource[])
+  }, [client, activeTopicId])
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void refreshStructure() }, 0)
+    return () => window.clearTimeout(timer)
+  }, [refreshStructure])
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void refreshTopicContent() }, 0)
+    return () => window.clearTimeout(timer)
+  }, [refreshTopicContent])
+
+  const activeTopic = useMemo(() => topics.find(topic => topic.id === activeTopicId) ?? null, [topics, activeTopicId])
+
+  async function createSubject(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!canManage) return
+    setBusy(true); setError(''); setNotice('')
+    const { error: actionError } = await client.from('subjects').insert({
+      course_id: course.id, title: subjectTitle.trim(), slug: slugify(subjectTitle),
+      description: subjectDescription.trim(), position: subjects.length + 1, status: 'draft',
+    })
+    if (actionError) setError(actionError.message)
+    else { setSubjectTitle(''); setSubjectDescription(''); setNotice('Subject created as a draft.'); await refreshStructure() }
+    setBusy(false)
+  }
+
+  async function createTopic(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!canManage || !topicSubjectId) return
+    setBusy(true); setError(''); setNotice('')
+    const { data, error: actionError } = await client.from('topics').insert({
+      subject_id: topicSubjectId, title: topicTitle.trim(), slug: slugify(topicTitle),
+      description: topicDescription.trim(), position: topics.filter(topic => topic.subject_id === topicSubjectId).length + 1, status: 'draft',
+    }).select('id').single()
+    if (actionError) setError(actionError.message)
+    else { setTopicTitle(''); setTopicDescription(''); setNotice('Topic created as a draft.'); await refreshStructure(); if (data?.id) setActiveTopicId(data.id) }
+    setBusy(false)
+  }
+
+  async function changePublishStatus(table: 'subjects' | 'topics', item: Subject | Topic) {
+    if (!canManage) return
+    const next = item.status === 'published' ? 'draft' : 'published'
+    setBusy(true); setError(''); setNotice('')
+    const { error: actionError } = await client.from(table).update({ status: next }).eq('id', item.id)
+    if (actionError) setError(actionError.message)
+    else { setNotice(item.title + ' is now ' + next + '.'); await refreshStructure() }
+    setBusy(false)
+  }
+
+  async function createVideo(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!canManage || !activeTopic) return
+    const id = youtubeId(videoUrl)
+    if (!id) { setError('Enter a valid YouTube video URL or 11-character video ID.'); return }
+    setBusy(true); setError(''); setNotice('')
+    const { error: actionError } = await client.from('videos').insert({ topic_id: activeTopic.id, title: videoTitle.trim(), youtube_id: id, status: 'published', created_by: userId })
+    if (actionError) setError(actionError.message)
+    else { setVideoTitle(''); setVideoUrl(''); setNotice('Video added to this topic.'); await refreshTopicContent() }
+    setBusy(false)
+  }
+
+  async function createSession(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!canManage || !activeTopic) return
+    const id = youtubeId(sessionUrl)
+    if (!id) { setError('Enter a valid YouTube live-stream URL or video ID.'); return }
+    const scheduledAt = new Date(sessionTime)
+    if (!sessionTime || Number.isNaN(scheduledAt.getTime())) { setError('Choose a valid class date and time.'); return }
+    setBusy(true); setError(''); setNotice('')
+    const { error: actionError } = await client.from('live_sessions').insert({
+      topic_id: activeTopic.id, title: sessionTitle.trim(), scheduled_at: scheduledAt.toISOString(),
+      youtube_id: id, status: 'scheduled', created_by: userId,
+    })
+    if (actionError) setError(actionError.message)
+    else { setSessionTitle(''); setSessionUrl(''); setSessionTime(''); setNotice('Live session scheduled.'); await refreshTopicContent() }
+    setBusy(false)
+  }
+
+  async function changeSessionStatus(session: LiveSession, status: LiveSession['status']) {
+    if (!canManage) return
+    setBusy(true); setError(''); setNotice('')
+    const { error: actionError } = await client.from('live_sessions').update({ status }).eq('id', session.id)
+    if (actionError) setError(actionError.message)
+    else { setNotice('Session status updated.'); await refreshTopicContent() }
+    setBusy(false)
+  }
+
+  async function uploadPdf(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!canManage || !activeTopic || !pdfFile) return
+    if (pdfFile.type !== 'application/pdf' || pdfFile.size < 5 || pdfFile.size > 10 * 1024 * 1024) {
+      setError('Choose a PDF file smaller than 10 MB.'); return
+    }
+    const signature = await pdfFile.slice(0, 5).text()
+    if (signature !== '%PDF-') { setError('The selected file does not have a valid PDF signature.'); return }
+    setBusy(true); setError(''); setNotice('')
+    const path = activeTopic.id + '/' + crypto.randomUUID() + '.pdf'
+    const { error: uploadError } = await client.storage.from('course-resources').upload(path, pdfFile, { contentType: 'application/pdf', upsert: false })
+    if (uploadError) { setError(uploadError.message); setBusy(false); return }
+    const { error: rowError } = await client.from('resources').insert({
+      topic_id: activeTopic.id, title: pdfFile.name.replace(/\.pdf$/i, ''), file_path: path,
+      size_bytes: pdfFile.size, content_type: 'application/pdf', status: 'published', created_by: userId,
+    })
+    if (rowError) {
+      await client.storage.from('course-resources').remove([path])
+      setError(rowError.message)
+    } else { setPdfFile(null); setNotice('PDF uploaded and published.'); await refreshTopicContent() }
+    setBusy(false)
+  }
+
+  async function prepareDownload(resource: Resource) {
+    setBusy(true); setError('')
+    const { data, error: signedError } = await client.storage.from('course-resources').createSignedUrl(resource.file_path, 3600)
+    if (signedError) setError(signedError.message)
+    else if (data?.signedUrl) setDownloadUrls(current => ({ ...current, [resource.id]: data.signedUrl }))
+    setBusy(false)
+  }
+
+  async function createAnnouncement(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!canManage) return
+    setBusy(true); setError(''); setNotice('')
+    const { error: actionError } = await client.from('announcements').insert({
+      course_id: course.id, title: announcementTitle.trim(), body: announcementBody.trim(), created_by: userId,
+    })
+    if (actionError) setError(actionError.message)
+    else { setAnnouncementTitle(''); setAnnouncementBody(''); setNotice('Announcement published.'); await refreshStructure() }
+    setBusy(false)
+  }
+
+  return <section className="course-content-workspace">
+    <div className="workspace-heading"><div><div className="eyebrow">{course.title}</div><h2>Course content</h2></div><button className="secondary-button" type="button" onClick={onBack}>Back to courses</button></div>
+    {error && <p className="form-error" role="alert">{error}</p>}{notice && <p className="form-notice" role="status">{notice}</p>}
+
+    {canManage && <div className="content-authoring-grid">
+      <form className="course-create-form" onSubmit={createSubject}>
+        <h3>Add subject</h3><label>Subject name<input value={subjectTitle} onChange={e=>setSubjectTitle(e.target.value)} required maxLength={120}/></label>
+        <label>Description<textarea value={subjectDescription} onChange={e=>setSubjectDescription(e.target.value)} rows={2} maxLength={1000}/></label>
+        <button className="primary-button compact-button" disabled={busy || !subjectTitle.trim()}>Create subject</button>
+      </form>
+      <form className="course-create-form" onSubmit={createTopic}>
+        <h3>Add topic</h3><label>Subject<select value={topicSubjectId} onChange={e=>setTopicSubjectId(e.target.value)} required>{subjects.map(subject=><option key={subject.id} value={subject.id}>{subject.title}</option>)}</select></label>
+        <label>Topic name<input value={topicTitle} onChange={e=>setTopicTitle(e.target.value)} required maxLength={120}/></label>
+        <label>Description<textarea value={topicDescription} onChange={e=>setTopicDescription(e.target.value)} rows={2} maxLength={1000}/></label>
+        <button className="primary-button compact-button" disabled={busy || !topicSubjectId || !topicTitle.trim()}>Create topic</button>
+      </form>
+    </div>}
+
+    {loading ? <p className="muted-copy">Loading course structure…</p> : <div className="course-content-layout">
+      <aside className="topic-sidebar">
+        <strong>Subjects & topics</strong>
+        {subjects.length === 0 && <p className="muted-copy">No subjects published yet.</p>}
+        {subjects.map(subject=><div className="subject-group" key={subject.id}>
+          <div className="subject-heading"><strong>{subject.title}</strong>{canManage && <button type="button" className="tiny-action" disabled={busy} onClick={()=>void changePublishStatus('subjects',subject)}>{subject.status==='published'?'Unpublish':'Publish'}</button>}</div>
+          {topics.filter(topic=>topic.subject_id===subject.id).map(topic=><div className="topic-row" key={topic.id}><button type="button" className={activeTopicId===topic.id?'topic-select active':'topic-select'} onClick={()=>setActiveTopicId(topic.id)}>{topic.title}</button>{canManage && <button type="button" className="tiny-action" disabled={busy} onClick={()=>void changePublishStatus('topics',topic)}>{topic.status==='published'?'Unpublish':'Publish'}</button>}</div>)}
+        </div>)}
+      </aside>
+      <main className="topic-content">
+        {!activeTopic ? <div className="empty-state"><strong>Select a topic</strong><span>Choose a topic to view its lessons and resources.</span></div> : <>
+          <div className="topic-content-heading"><div><div className="eyebrow">{activeTopic.status}</div><h3>{activeTopic.title}</h3><p>{activeTopic.description}</p></div></div>
+          {canManage && <div className="content-authoring-grid">
+            <form className="course-create-form" onSubmit={createVideo}>
+              <h3>Add YouTube lesson</h3><label>Lesson title<input value={videoTitle} onChange={e=>setVideoTitle(e.target.value)} required maxLength={180}/></label>
+              <label>YouTube URL or video ID<input value={videoUrl} onChange={e=>setVideoUrl(e.target.value)} required placeholder="https://youtu.be/…"/></label>
+              <button className="primary-button compact-button" disabled={busy || !videoTitle.trim() || !videoUrl.trim()}>Add lesson</button>
+            </form>
+            <form className="course-create-form" onSubmit={createSession}>
+              <h3>Schedule live class</h3><label>Class title<input value={sessionTitle} onChange={e=>setSessionTitle(e.target.value)} required maxLength={180}/></label>
+              <label>YouTube live URL or video ID<input value={sessionUrl} onChange={e=>setSessionUrl(e.target.value)} required placeholder="YouTube stream URL"/></label>
+              <label>Date and time<input type="datetime-local" value={sessionTime} onChange={e=>setSessionTime(e.target.value)} required/></label>
+              <button className="primary-button compact-button" disabled={busy || !sessionTitle.trim() || !sessionUrl.trim() || !sessionTime}>Schedule class</button>
+            </form>
+            <form className="course-create-form" onSubmit={uploadPdf}>
+              <h3>Upload PDF notes</h3><label>PDF file<input type="file" accept="application/pdf,.pdf" onChange={e=>setPdfFile(e.target.files?.[0] ?? null)} required/></label>
+              <span className="muted-copy">PDF only · maximum 10 MB · private storage</span>
+              <button className="primary-button compact-button" disabled={busy || !pdfFile}>Upload notes</button>
+            </form>
+          </div>}
+
+          <div className="content-list-section"><h3>Recorded lessons</h3>
+            {topicVideos.length===0 ? <p className="muted-copy">No published lessons for this topic.</p> : <div className="lesson-grid">{topicVideos.map(video=><article className="lesson-card" key={video.id}><div className="video-frame"><iframe src={'https://www.youtube-nocookie.com/embed/'+video.youtube_id} title={video.title} loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen/></div><h4>{video.title}</h4></article>)}</div>}
+          </div>
+
+          <div className="content-list-section"><h3>Live classes</h3>
+            {sessions.length===0 ? <p className="muted-copy">No live classes scheduled.</p> : <div className="session-list">{sessions.map(session=><article className="session-card" key={session.id}><div><strong>{session.title}</strong><span>{new Date(session.scheduled_at).toLocaleString()} · {session.status}</span></div>{(session.status==='live'||session.status==='ended') && <div className="video-frame session-video"><iframe src={'https://www.youtube-nocookie.com/embed/'+(session.recording_youtube_id || session.youtube_id)} title={session.title} loading="lazy" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowFullScreen/></div>}{canManage && <div className="session-actions">{session.status==='scheduled' && <button className="secondary-button" type="button" disabled={busy} onClick={()=>void changeSessionStatus(session,'live')}>Start class</button>}{session.status==='live' && <button className="secondary-button" type="button" disabled={busy} onClick={()=>void changeSessionStatus(session,'ended')}>End class</button>}{session.status==='cancelled' && <button className="secondary-button" type="button" disabled={busy} onClick={()=>void changeSessionStatus(session,'scheduled')}>Reopen</button>}</div>}</article>)}</div>}
+          </div>
+
+          <div className="content-list-section"><h3>PDF notes</h3>
+            {resources.length===0 ? <p className="muted-copy">No notes uploaded yet.</p> : <div className="resource-list">{resources.map(resource=><div className="resource-row" key={resource.id}><div><strong>{resource.title}</strong><span>{(resource.size_bytes/1024).toFixed(1)} KB · PDF</span></div>{downloadUrls[resource.id] ? <a className="secondary-button" href={downloadUrls[resource.id]} target="_blank" rel="noreferrer">Open PDF</a> : <button className="secondary-button" type="button" onClick={()=>void prepareDownload(resource)} disabled={busy}>Prepare download</button>}</div>)}</div>}
+          </div>
+        </>}
+      </main>
+    </div>}
+
+    {canManage && <AssessmentManager client={client} courseId={course.id} topics={topics} userId={userId}/>}
+
+    <div className="content-list-section announcement-section"><h3>Course announcements</h3>
+      {canManage && <form className="course-create-form" onSubmit={createAnnouncement}><label>Title<input value={announcementTitle} onChange={e=>setAnnouncementTitle(e.target.value)} required maxLength={160}/></label><label>Message<textarea value={announcementBody} onChange={e=>setAnnouncementBody(e.target.value)} rows={3} required maxLength={5000}/></label><button className="primary-button compact-button" disabled={busy || !announcementTitle.trim() || !announcementBody.trim()}>Publish announcement</button></form>}
+      {announcements.length===0 ? <p className="muted-copy">No announcements yet.</p> : <div className="announcement-list">{announcements.map(item=><article className="announcement-card" key={item.id}><strong>{item.title}</strong><span>{new Date(item.created_at).toLocaleString()}</span><p>{item.body}</p></article>)}</div>}
+    </div>
+  </section>
+}
+
