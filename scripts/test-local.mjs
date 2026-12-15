@@ -148,6 +148,25 @@ async function main() {
   if (teacherCannotSeeError) throw teacherCannotSeeError
   assert(teacherCannotSee.length === 0, 'teacher cannot see another manager draft course')
 
+  // Simulate legacy data where a student UUID was mistakenly stored as course creator.
+  const { data: legacyCourse, error: legacyCourseError } = await adminDb.from('courses').insert({
+    title: 'Legacy student-owned published course', slug: 'legacy-student-owned-published-course', exam_family: 'SSC',
+    description: 'RLS regression fixture', status: 'published', created_by: student.user.id,
+  }).select('id').single()
+  if (legacyCourseError) throw legacyCourseError
+  const { error: legacySubjectError } = await adminDb.from('subjects').insert({
+    course_id: legacyCourse.id, title: 'Hidden draft subject', slug: 'hidden-draft-subject',
+    description: 'Must not be visible to students', status: 'draft', position: 1,
+  })
+  if (legacySubjectError) throw legacySubjectError
+  const { data: legacyUpdate, error: legacyUpdateError } = await student.client.from('courses')
+    .update({ description: 'student attempted edit' }).eq('id', legacyCourse.id).select('id')
+  assert(Boolean(legacyUpdateError) || !legacyUpdate?.length, 'student cannot edit a legacy course even when listed as its creator')
+  const { data: hiddenDraftSubjects, error: hiddenDraftSubjectsError } = await student.client.from('subjects')
+    .select('id').eq('course_id', legacyCourse.id)
+  if (hiddenDraftSubjectsError) throw hiddenDraftSubjectsError
+  assert(hiddenDraftSubjects.length === 0, 'student cannot read draft subjects or subjects from courses they are not enrolled in')
+
   const { data: teacherKeys, error: teacherKeysError } = await teacher.client.from('question_keys').select('question_id').limit(1)
   if (teacherKeysError) throw teacherKeysError
   assert(teacherKeys.length === 1, 'course teacher can manage question answer keys')
