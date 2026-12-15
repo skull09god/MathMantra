@@ -159,6 +159,16 @@ async function main() {
     description: 'Must not be visible to students', status: 'draft', position: 1,
   })
   if (legacySubjectError) throw legacySubjectError
+  const { data: legacyPublishedSubject, error: legacyPublishedSubjectError } = await adminDb.from('subjects').insert({
+    course_id: legacyCourse.id, title: 'Unenrolled published subject', slug: 'unenrolled-published-subject',
+    description: 'Must remain private until enrollment', status: 'published', position: 2,
+  }).select('id').single()
+  if (legacyPublishedSubjectError) throw legacyPublishedSubjectError
+  const { error: legacyTopicError } = await adminDb.from('topics').insert({
+    subject_id: legacyPublishedSubject.id, title: 'Unenrolled published topic', slug: 'unenrolled-published-topic',
+    description: 'Must remain private until enrollment', status: 'published', position: 1,
+  })
+  if (legacyTopicError) throw legacyTopicError
   const { data: legacyUpdate, error: legacyUpdateError } = await student.client.from('courses')
     .update({ description: 'student attempted edit' }).eq('id', legacyCourse.id).select('id')
   assert(Boolean(legacyUpdateError) || !legacyUpdate?.length, 'student cannot edit a legacy course even when listed as its creator')
@@ -166,6 +176,10 @@ async function main() {
     .select('id').eq('course_id', legacyCourse.id)
   if (hiddenDraftSubjectsError) throw hiddenDraftSubjectsError
   assert(hiddenDraftSubjects.length === 0, 'student cannot read draft subjects or subjects from courses they are not enrolled in')
+  const { data: hiddenTopics, error: hiddenTopicsError } = await student.client.from('topics')
+    .select('id').eq('subject_id', legacyPublishedSubject.id)
+  if (hiddenTopicsError) throw hiddenTopicsError
+  assert(hiddenTopics.length === 0, 'student cannot read published topic metadata without active course enrollment')
 
   const { data: teacherKeys, error: teacherKeysError } = await teacher.client.from('question_keys').select('question_id').limit(1)
   if (teacherKeysError) throw teacherKeysError
