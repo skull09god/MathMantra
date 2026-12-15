@@ -109,7 +109,7 @@ export default function App() {
     <section className="hero"><div className="eyebrow">{profile.role.toUpperCase()} WORKSPACE</div><h1>Welcome back,<br/><span>{profile.full_name || 'learner'}.</span></h1><p className="hero-copy">Your account is connected. Explore published courses, manage your teaching content, or administer platform access below.</p><div className="status-line"><span className="status-dot"/>Signed in as {session.user.email}</div></section>
     {error && <p className="form-error" role="alert">{error}</p>}
     <section className="module-section"><div className="section-heading"><div><div className="eyebrow">WORKSPACE MODULES</div><h2>Your learning journey, in one place</h2></div></div><div className="module-grid">{modules.map(({icon: Icon,title,detail,state})=><article className="module-card" key={title}><span className="module-icon"><Icon size={21}/></span><h3>{title}</h3><p>{detail}</p><span className="module-state">{state}</span></article>)}</div></section>
-    <CourseWorkspace client={supabase} userId={session.user.id} role={profile.role} onEnrollmentChanged={() => setWorkspaceRefreshKey(value => value + 1)}/>
+    <CourseWorkspace key={session.user.id + ':' + profile.role} client={supabase} userId={session.user.id} role={profile.role} onEnrollmentChanged={() => setWorkspaceRefreshKey(value => value + 1)}/>
     {profile.role === 'student' && <TestWorkspace client={supabase} refreshKey={workspaceRefreshKey}/>}
     {profile.role === 'admin' && <AdminDashboard client={supabase}/>}
   </main>
