@@ -28,7 +28,8 @@ function youtubeId(value: string) {
 }
 
 export default function CourseContentWorkspace({ client, course, role, userId, onBack }: Props) {
-  const canManage = role === 'admin' || course.created_by === userId
+  // Course ownership grants editing rights to teachers only; students must never inherit staff UI.
+  const canManage = role === 'admin' || (role === 'teacher' && course.created_by === userId)
   const [subjects, setSubjects] = useState<Subject[]>([])
   const [topics, setTopics] = useState<Topic[]>([])
   const [activeTopicId, setActiveTopicId] = useState('')
@@ -57,16 +58,22 @@ export default function CourseContentWorkspace({ client, course, role, userId, o
 
   const refreshStructure = useCallback(async () => {
     setLoading(true); setError('')
-    const { data: subjectRows, error: subjectError } = await client.from('subjects')
-      .select('id,course_id,title,slug,description,status,position').eq('course_id', course.id).order('position')
+    const subjectQuery = client.from('subjects')
+      .select('id,course_id,title,slug,description,status,position').eq('course_id', course.id)
+    const { data: subjectRows, error: subjectError } = role === 'student'
+      ? await subjectQuery.eq('status', 'published').order('position')
+      : await subjectQuery.order('position')
     if (subjectError) setError(subjectError.message)
     const nextSubjects = (subjectRows ?? []) as Subject[]
     setSubjects(nextSubjects)
     if (nextSubjects.length) {
       setTopicSubjectId(current => nextSubjects.some(subject => subject.id === current) ? current : nextSubjects[0].id)
-      const { data: topicRows, error: topicError } = await client.from('topics')
+      const topicQuery = client.from('topics')
         .select('id,subject_id,title,slug,description,status,position')
-        .in('subject_id', nextSubjects.map(subject => subject.id)).order('position')
+        .in('subject_id', nextSubjects.map(subject => subject.id))
+      const { data: topicRows, error: topicError } = role === 'student'
+        ? await topicQuery.eq('status', 'published').order('position')
+        : await topicQuery.order('position')
       if (topicError) setError(topicError.message)
       const nextTopics = (topicRows ?? []) as Topic[]
       setTopics(nextTopics)
@@ -84,9 +91,13 @@ export default function CourseContentWorkspace({ client, course, role, userId, o
   const refreshTopicContent = useCallback(async () => {
     if (!activeTopicId) { setTopicVideos([]); setSessions([]); setResources([]); return }
     const [videoResult, sessionResult, resourceResult] = await Promise.all([
-      client.from('videos').select('id,title,youtube_id,status').eq('topic_id', activeTopicId).order('created_at', { ascending: false }),
+      (role === 'student'
+        ? client.from('videos').select('id,title,youtube_id,status').eq('topic_id', activeTopicId).eq('status', 'published')
+        : client.from('videos').select('id,title,youtube_id,status').eq('topic_id', activeTopicId)).order('created_at', { ascending: false }),
       client.from('live_sessions').select('id,title,scheduled_at,youtube_id,recording_youtube_id,status').eq('topic_id', activeTopicId).order('scheduled_at', { ascending: false }),
-      client.from('resources').select('id,title,file_path,size_bytes').eq('topic_id', activeTopicId).order('created_at', { ascending: false }),
+      (role === 'student'
+        ? client.from('resources').select('id,title,file_path,size_bytes').eq('topic_id', activeTopicId).eq('status', 'published')
+        : client.from('resources').select('id,title,file_path,size_bytes').eq('topic_id', activeTopicId)).order('created_at', { ascending: false }),
     ])
     if (videoResult.error) setError(videoResult.error.message); else setTopicVideos((videoResult.data ?? []) as Video[])
     if (sessionResult.error) setError(sessionResult.error.message); else setSessions((sessionResult.data ?? []) as LiveSession[])
