@@ -45,3 +45,20 @@ create policy subjects_read_published_or_manager on public.subjects
     ))
     or public.owns_course(subjects.course_id)
   );
+
+-- Published topic names are also enrollment-gated; managers retain draft access.
+drop policy if exists topics_read_published_or_manager on public.topics;
+create policy topics_read_published_or_manager on public.topics
+  for select to authenticated using (
+    exists (
+      select 1 from public.subjects s
+      join public.courses c on c.id = s.course_id
+      join public.enrollments e on e.course_id = c.id
+      where s.id = topics.subject_id and s.status = 'published'
+        and c.status = 'published' and e.user_id = auth.uid() and e.status = 'active'
+    )
+    or exists (
+      select 1 from public.subjects s
+      where s.id = topics.subject_id and public.owns_course(s.course_id)
+    )
+  );
