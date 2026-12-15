@@ -94,9 +94,7 @@ export default function TestWorkspace({ client, refreshKey }: Props) {
     else {
       const payload = data as AttemptPayload
       setAttempt(payload)
-      setSecondsLeft(
-        Math.max(0, Math.ceil((new Date(payload.expires_at).getTime() - Date.now()) / 1000))
-      )
+      setSecondsLeft(secondsUntil(payload.expires_at))
       setCurrentIndex(0)
       const selectedAnswers: Record<string, string | null> = {}
       const reviewFlags: Record<string, boolean> = {}
