@@ -102,7 +102,7 @@ export default function App() {
     setBusy(false)
   }
 
-  if (!authReady || profileLoading || (session && profile?.id !== session.user.id)) return <main className="auth-shell"><div className="auth-card"><span className="brand-mark"><GraduationCap size={22}/></span><p>Loading your MathMantra workspace…</p></div></main>
+  if (!authReady || profileLoading) return <main className="auth-shell"><div className="auth-card"><span className="brand-mark"><GraduationCap size={22}/></span><p>Loading your MathMantra workspace…</p></div></main>
 
   if (session && profile?.id === session.user.id && profile.is_active && supabase) return <main className="page-shell">
     <header className="topbar"><a className="brand" href="/" aria-label="MathMantra home"><span className="brand-mark"><GraduationCap size={21}/></span>MathMantra</a><div className="user-menu"><span>{profile.full_name || session.user.email} · {profile.role}</span><button className="secondary-button" onClick={signOut} disabled={busy}><LogOut size={15}/>Sign out</button></div></header>
