@@ -13,7 +13,7 @@ const modules = [
   { icon: BookOpen, title: 'Courses & lessons', detail: 'Published courses, subjects, topics, videos and private notes.', state: 'Available' },
   { icon: CalendarDays, title: 'Live classes', detail: 'Scheduled classes, live YouTube streams and recordings.', state: 'Available' },
   { icon: BrainCircuit, title: 'Question bank & tests', detail: 'Teacher question authoring, mock-test building and secure grading.', state: 'Available' },
-  { icon: ChartNoAxesCombined, title: 'Results & insights', detail: 'Scores, negative marking, answer review and test ranking.', state: 'Available · topic analytics in progress' },
+  { icon: ChartNoAxesCombined, title: 'Results & insights', detail: 'Scores, negative marking, answer review, ranking and teacher course results.', state: 'Available · detailed topic trends planned' },
   { icon: ShieldCheck, title: 'Role-based workspace', detail: 'Separate student, teacher and administrator permissions.', state: 'Available' },
 ]
 

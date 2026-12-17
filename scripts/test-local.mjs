@@ -196,6 +196,43 @@ async function main() {
   if (auditError) throw auditError
   assert(auditEvents.some(event => event.action === 'question_published') && auditEvents.some(event => event.action === 'test_published') && auditEvents.some(event => event.action === 'user.role_changed'), 'admin audit log records question, test and role changes')
 
+  const { data: importTopic, error: importTopicError } = await adminDb.from('topics')
+    .select('id,subjects!inner(course_id)').eq('slug', 'percentages').single()
+  if (importTopicError) throw importTopicError
+  const importCourseId = importTopic.subjects.course_id
+  const validImportRow = [{
+    topic: 'Percentages', question: 'Integration CSV import question',
+    option_a: '10', option_b: '20', option_c: '30', option_d: '40',
+    correct: 'B', difficulty: 'easy', marks: 1, negative: 0.25, explanation: 'CSV import fixture',
+  }]
+  const { data: importResult, error: importError } = await teacher.client.rpc('import_question_batch', {
+    p_course_id: importCourseId, p_filename: 'integration.csv', p_rows: validImportRow,
+  })
+  if (importError) throw importError
+  assert(importResult.imported === 1 && importResult.status === 'committed', 'teacher CSV import commits a validated question batch')
+
+  const invalidImportRow = [{ ...validImportRow[0], topic: 'Topic that does not exist', question: 'Must rollback entire batch' }]
+  const { error: invalidImportError } = await teacher.client.rpc('import_question_batch', {
+    p_course_id: importCourseId, p_filename: 'invalid.csv', p_rows: invalidImportRow,
+  })
+  assert(Boolean(invalidImportError), 'CSV import rejects a batch containing an invalid topic')
+  const { data: rolledBackQuestion, error: rollbackQueryError } = await adminDb.from('questions')
+    .select('id').eq('stem', 'Must rollback entire batch')
+  if (rollbackQueryError) throw rollbackQueryError
+  assert(rolledBackQuestion.length === 0, 'invalid CSV import rolls back all rows transactionally')
+
+  const { error: demoteTeacherError } = await admin.client.rpc('set_user_role', { target_user: teacher.user.id, new_role: 'student' })
+  if (demoteTeacherError) throw demoteTeacherError
+  const { data: demotedUpdate, error: demotedUpdateError } = await teacher.client.from('courses')
+    .update({ description: 'must be blocked after demotion' }).eq('id', teacherDraft.id).select('id')
+  assert(Boolean(demotedUpdateError) || !demotedUpdate?.length, 'demoted teacher immediately loses course write access')
+  const { data: demotedRead, error: demotedReadError } = await teacher.client.from('courses')
+    .select('id').eq('id', teacherDraft.id)
+  if (demotedReadError) throw demotedReadError
+  assert(demotedRead.length === 0, 'demoted teacher loses visibility of their unpublished course')
+  const { error: restoreTeacherError } = await admin.client.rpc('set_user_role', { target_user: teacher.user.id, new_role: 'teacher' })
+  if (restoreTeacherError) throw restoreTeacherError
+
   console.log('All local Supabase integration checks passed.')
 }
 

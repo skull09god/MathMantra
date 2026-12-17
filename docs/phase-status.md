@@ -11,7 +11,7 @@ A feature is marked complete only when the relevant implementation and automated
 - [x] Architecture, free-tier constraints and local setup documented.
 - [x] CI typecheck, lint, unit tests, production build and high/critical dependency audit gate.
 - [x] Supabase CLI migration validation added to CI.
-- [ ] Commit a reproducible npm lockfile.
+- [ ] Commit a reproducible npm lockfile (could not be generated without registry access in this build environment).
 - [x] Complete clean-stack seed and integration CI run (all migrations, demo seeding and backend checks passed).
 
 ## Phase 1 — authentication, roles and catalog
@@ -42,7 +42,8 @@ A feature is marked complete only when the relevant implementation and automated
 - [x] Local demo seed for 200 questions across eight topics.
 - [x] Teacher manual question authoring with options, answer keys, explanations and scoring.
 - [x] Test builder with question selection, sections and publish/unpublish.
-- [ ] Question edit/delete UI and CSV/XLSX preview, validation, atomic import and undo workflow.
+- [x] CSV question import with strict validation, 500-row cap and a transactional database RPC.
+- [ ] Question edit/delete UI, XLSX import, preview screen and import undo workflow.
 
 ## Phase 4 — test engine
 
@@ -50,7 +51,8 @@ A feature is marked complete only when the relevant implementation and automated
 - [x] Server-authoritative start/resume, autosave, submit, grading, answer review and ranking RPCs.
 - [x] Student timed test runner with question navigation, review flags, autosave and results.
 - [x] Local demo seed for two published tests.
-- [ ] Teacher test-builder UI and section/question assignment.
+- [x] Teacher test builder with selected-question assignment in a single configurable section.
+- [x] Teacher course-level results list for the latest 100 submitted attempts.
 - [ ] Browser end-to-end tests and concurrent load tests.
 
 ## Phase 5 — administration and delivery
@@ -60,7 +62,8 @@ A feature is marked complete only when the relevant implementation and automated
 - [x] Role changes recorded in the activity log.
 - [x] Admin metrics dashboard and recent activity/audit viewer.
 - [x] Activity events for course, enrollment, question, test, lesson, live-session, resource and announcement changes.
-- [ ] Accessibility and security review.
+- [x] Database role demotion now revokes former teacher course-write permissions.
+- [ ] Full accessibility and independent security review.
 - [ ] 100/200/300/500-user performance testing.
 - [x] Cloudflare Pages SPA fallback, baseline security headers and manual deployment workflow/runbook.
 - [ ] Hosted Supabase/Cloudflare project configuration, production deployment and live smoke test (requires owner credentials).

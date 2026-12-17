@@ -1,46 +1,59 @@
 # Cloudflare Pages deployment
 
-The frontend is a static Vite application. Supabase remains the authentication, database and private-file backend.
+MathMantra is a static Vite frontend. Supabase provides authentication, PostgreSQL, Row Level Security and private file storage. The existing Cloudflare Git integration is the recommended deployment path; the optional manual GitHub Actions workflow is not required.
 
-## One-time setup
+## 1. Apply database migrations
 
-1. Create a Supabase project. Keep its database password and service-role/secret key private.
-2. Install the Supabase CLI and authenticate locally:
-   `npx supabase login`
-3. Link this repository to the hosted project:
-   `npx supabase link --project-ref YOUR_PROJECT_REF`
-4. Apply the checked-in database migrations:
-   `npx supabase db push`
-5. In Supabase Authentication settings, set the Site URL to the eventual Cloudflare Pages URL (for example `https://mathmantra.pages.dev`) and add that URL to the allowed redirect URLs.
-6. Create a Cloudflare Pages project named `mathmantra` with production branch `main`. The GitHub workflow deploys to this exact project name.
+From the repository root, link the Supabase CLI to the hosted project and apply all pending migrations:
 
-## GitHub Actions secrets
+```powershell
+npx supabase login
+npx supabase link --project-ref YOUR_PROJECT_REF
+npx supabase db push
+```
 
-In the repository, open **Settings → Secrets and variables → Actions** and add:
+This version includes `20261217000100_lms_completion.sql`. Do not deploy the new frontend until the migration has been applied successfully. Never use the database password or service-role key as a frontend variable.
 
-| Secret | Value |
+## 2. Cloudflare Pages build settings
+
+In the existing Cloudflare Pages project `mathmantra`, keep the GitHub repository connected and use:
+
+| Setting | Value |
 |---|---|
-| `SUPABASE_URL` | Hosted Supabase project URL |
-| `SUPABASE_ANON_KEY` | Hosted Supabase publishable/anon key |
-| `CLOUDFLARE_API_TOKEN` | Cloudflare API token with permission to deploy to Pages |
-| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare account ID |
+| Production branch | `main` |
+| Root directory | `/` |
+| Build command | `npm run build` |
+| Build output directory | `dist` |
 
-Do not add a service-role/secret key to GitHub Actions deployment secrets. The browser build receives only the Supabase URL and public anon/publishable key.
+Add these browser-safe build variables in Cloudflare Pages → Settings → Variables and Secrets:
 
-## Deploy
+| Variable | Value |
+|---|---|
+| `VITE_SUPABASE_URL` | Hosted Supabase project URL |
+| `VITE_SUPABASE_ANON_KEY` | Supabase publishable/anon key |
 
-1. Open **Actions → Deploy Cloudflare Pages**.
-2. Select **Run workflow** on `main`.
-3. Wait for dependency installation, production build and Pages deployment to complete.
-4. Open the deployment URL printed by Wrangler.
-5. Test signup, login, password reset, course enrollment, lesson access, PDF download and a complete mock-test attempt using real hosted Supabase accounts.
+Do not add `SUPABASE_SERVICE_ROLE_KEY`, `SECRET_KEY`, database password or connection string to the frontend build. They must never use a `VITE_` prefix.
 
-The workflow is manual by design: it will not publish a build until the owner has configured the four secrets and created the Pages project.
+## 3. Supabase Auth redirects
 
-## Important production checks
+In Supabase Authentication settings:
+- Set the Site URL to the production Cloudflare Pages domain.
+- Add the production domain and local development URL to allowed redirect URLs.
+- Configure the email provider and password-reset redirect behavior.
 
-- Create a real admin account and assign the admin role only through the trusted database function; public signup must never grant privileged roles.
-- Replace all local demo content and demo credentials before sharing the site.
-- Confirm the production Auth redirect URLs and email provider settings.
-- Review Supabase quotas, backups and database capacity before accepting students.
-- Run browser end-to-end and concurrent-user load tests before claiming support for 200–500 simultaneous students. A passing local integration suite does not establish that capacity.
+## 4. Deploy through Git integration
+
+Commit and push the updated repository to `main`. Cloudflare's existing Git integration should build and deploy automatically. Check the build log and open the resulting deployment URL.
+
+The manual GitHub Actions workflow is optional and requires `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets. Do not configure it if using the existing Cloudflare Git integration.
+
+## 5. Production smoke test
+
+Use separate real accounts for each role and verify:
+- Student signup/login, enrollment, course lessons, scheduled class links, recordings and private PDF access.
+- Teacher course creation, publishing, question authoring, CSV import, test publication and course results.
+- Admin role changes, platform metrics and audit activity.
+- Test autosave, timeout submission, negative marking, answer review and ranking.
+- Demoting a teacher removes their course write access.
+
+Do not claim 200–500 concurrent-user capacity until a representative load test has passed. Supabase/Cloudflare free tiers are suitable for a constrained demo, not a capacity guarantee.

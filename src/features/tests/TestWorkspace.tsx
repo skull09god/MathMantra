@@ -36,6 +36,7 @@ export default function TestWorkspace({ client, refreshKey }: Props) {
   const [marked, setMarked] = useState<Record<string, boolean>>({})
   const [secondsLeft, setSecondsLeft] = useState(0)
   const submitting = useRef(false)
+  const pendingSaves = useRef<Promise<boolean>[]>([])
   const autoSubmitAttempted = useRef(false)
 
   const loadTests = useCallback(async () => {
@@ -60,6 +61,12 @@ export default function TestWorkspace({ client, refreshKey }: Props) {
   const submitAttempt = useCallback(async () => {
     if (!attempt || submitting.current || result) return
     submitting.current = true; setBusy(true); setError('')
+    const savesCompleted = await Promise.all([...pendingSaves.current])
+    if (savesCompleted.some(saved => !saved)) {
+      setError('One or more answers could not be saved. Resolve the save error before submitting.')
+      submitting.current = false; setBusy(false)
+      return
+    }
     const { data, error: submitError } = await client.rpc('submit_test', { p_attempt_id: attempt.attempt_id })
     if (submitError) {
       setError(submitError.message)
@@ -109,16 +116,26 @@ export default function TestWorkspace({ client, refreshKey }: Props) {
   }
 
   async function saveAnswer(question: TestQuestion, optionId: string | null, markedForReview: boolean) {
-    if (!attempt || result) return
-    const { error: saveError } = await client.rpc('save_test_answer', {
-      p_attempt_id: attempt.attempt_id,
-      p_question_id: question.question_id,
-      p_selected_option_id: optionId,
-      p_marked_for_review: markedForReview,
-      p_time_spent_seconds: 0,
-    })
-    if (saveError) setError('Autosave failed: ' + saveError.message + '. Please retry your selection.')
-    else setError('')
+    if (!attempt || result) return false
+    const savePromise = (async () => {
+      const { error: saveError } = await client.rpc('save_test_answer', {
+        p_attempt_id: attempt.attempt_id,
+        p_question_id: question.question_id,
+        p_selected_option_id: optionId,
+        p_marked_for_review: markedForReview,
+        p_time_spent_seconds: 0,
+      })
+      if (saveError) {
+        setError('Autosave failed: ' + saveError.message + '. Please retry your selection.')
+        return false
+      }
+      setError('')
+      return true
+    })()
+    pendingSaves.current.push(savePromise)
+    const saved = await savePromise
+    pendingSaves.current = pendingSaves.current.filter(pending => pending !== savePromise)
+    return saved
   }
 
   async function chooseOption(optionId: string) {

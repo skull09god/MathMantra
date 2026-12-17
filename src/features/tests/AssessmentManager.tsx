@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { parseQuestionCsv, QUESTION_CSV_TEMPLATE } from '../../lib/question-csv'
 
 type Topic = { id: string; title: string; subject_id: string }
 type Question = { id: string; topic_id: string; stem: string; difficulty: string; status: string; created_at: string }
 type Test = { id: string; title: string; type: string; duration_minutes: number; max_attempts: number; status: string; created_at: string }
+type ResultRow = { id: string; user_id: string; score_centi: number; correct: number; wrong: number; skipped: number; submitted_at: string | null; tests: { title: string; course_id: string } }
 type Props = { client: SupabaseClient; courseId: string; topics: Topic[]; userId: string }
 
 export default function AssessmentManager({ client, courseId, topics, userId }: Props) {
   const [questions, setQuestions] = useState<Question[]>([])
   const [tests, setTests] = useState<Test[]>([])
+  const [results, setResults] = useState<ResultRow[]>([])
+  const [csvFile, setCsvFile] = useState<File | null>(null)
   const [filterTopicId, setFilterTopicId] = useState('all')
   const [questionTopicId, setQuestionTopicId] = useState('')
   const [stem, setStem] = useState('')
@@ -19,6 +23,7 @@ export default function AssessmentManager({ client, courseId, topics, userId }: 
   const [marks, setMarks] = useState('1')
   const [negative, setNegative] = useState('0.25')
   const [testTitle, setTestTitle] = useState('')
+  const [sectionTitle, setSectionTitle] = useState('General')
   const [testType, setTestType] = useState('full')
   const [duration, setDuration] = useState('60')
   const [maxAttempts, setMaxAttempts] = useState('1')
@@ -44,6 +49,12 @@ export default function AssessmentManager({ client, courseId, topics, userId }: 
       .eq('course_id', courseId).order('created_at', { ascending: false })
     if (testError) setError(testError.message)
     else setTests((testRows ?? []) as Test[])
+    const { data: resultRows, error: resultError } = await client.from('attempts')
+      .select('id,user_id,score_centi,correct,wrong,skipped,submitted_at,tests!inner(title,course_id)')
+      .eq('tests.course_id', courseId).in('status', ['submitted', 'expired'])
+      .order('submitted_at', { ascending: false }).limit(100)
+    if (resultError) setError(resultError.message)
+    else setResults((resultRows ?? []) as unknown as ResultRow[])
     setLoading(false)
   }, [client, courseId, topics])
 
@@ -109,6 +120,28 @@ export default function AssessmentManager({ client, courseId, topics, userId }: 
     setBusy(false)
   }
 
+  async function importCsv(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!csvFile) return
+    if (csvFile.size > 2 * 1024 * 1024) { setError('CSV file must be 2 MB or smaller.'); return }
+    setBusy(true); setError(''); setNotice('')
+    try {
+      const rows = parseQuestionCsv(await csvFile.text())
+      const { data, error: importError } = await client.rpc('import_question_batch', {
+        p_course_id: courseId, p_filename: csvFile.name, p_rows: rows,
+      })
+      if (importError) throw importError
+      const imported = Number((data as { imported?: number })?.imported ?? rows.length)
+      setCsvFile(null)
+      const input = document.getElementById('question-csv-file') as HTMLInputElement | null
+      if (input) input.value = ''
+      setNotice(`${imported} questions imported and published successfully. The entire batch was validated before commit.`)
+      await refresh()
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'CSV import failed. No questions were committed.')
+    } finally { setBusy(false) }
+  }
+
   async function createTest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!selectedQuestionIds.length) { setError('Select at least one published question.'); return }
@@ -120,7 +153,7 @@ export default function AssessmentManager({ client, courseId, topics, userId }: 
     }).select('id').single()
     if (testError) { setError(testError.message); setBusy(false); return }
     const { data: section, error: sectionError } = await client.from('test_sections').insert({
-      test_id: test.id, name: 'General', position: 0,
+      test_id: test.id, name: sectionTitle.trim() || 'General', position: 0,
     }).select('id').single()
     if (sectionError) {
       await client.from('tests').delete().eq('id', test.id)
@@ -138,7 +171,7 @@ export default function AssessmentManager({ client, courseId, topics, userId }: 
       await client.from('tests').delete().eq('id', test.id)
       setError(publishError.message)
     } else {
-      setTestTitle(''); setSelectedQuestionIds([])
+      setTestTitle(''); setSectionTitle('General'); setSelectedQuestionIds([])
       setNotice('Test published. Enrolled students can now start it.')
       await refresh()
     }
@@ -183,6 +216,14 @@ export default function AssessmentManager({ client, courseId, topics, userId }: 
       <button className="primary-button compact-button" type="submit" disabled={busy || !topics.length || !stem.trim() || optionTexts.some(value=>!value.trim())}>{busy ? 'Saving…' : 'Publish question'}</button>
     </form>
 
+    <form className="course-create-form" onSubmit={importCsv}>
+      <h3>Bulk import questions (CSV)</h3>
+      <p className="muted-copy">Use the template columns: topic, question, option_a, option_b, option_c, option_d, correct, difficulty, marks, negative, explanation. Topic must match a topic in this course. Maximum 500 rows per import.</p>
+      <a href={`data:text/csv;charset=utf-8,${encodeURIComponent(QUESTION_CSV_TEMPLATE)}`} download="mathmantra-question-template.csv">Download CSV template</a>
+      <label>CSV file<input id="question-csv-file" type="file" accept=".csv,text/csv" onChange={event=>setCsvFile(event.target.files?.[0] ?? null)} required/></label>
+      <button className="primary-button compact-button" type="submit" disabled={busy || !csvFile || !topics.length}>{busy ? 'Importing…' : 'Validate and import CSV'}</button>
+    </form>
+
     <div className="question-bank-panel">
       <div className="workspace-heading"><div><h3>Published questions ({questions.length})</h3></div><select value={filterTopicId} onChange={e=>setFilterTopicId(e.target.value)}><option value="all">All topics</option>{topics.map(topic=><option key={topic.id} value={topic.id}>{topic.title}</option>)}</select></div>
       {loading ? <p className="muted-copy">Loading question bank…</p> : visibleQuestions.length===0 ? <p className="muted-copy">No questions available for this filter.</p> : <><div className="question-bank-toolbar"><span>{selectedQuestionIds.length} selected for a test</span><button className="tiny-action" type="button" onClick={toggleAllVisible}>{visibleQuestions.every(question=>selectedQuestionIds.includes(question.id))?'Clear visible':'Select visible'}</button></div><div className="question-bank-list">{visibleQuestions.map(question=><label className="question-bank-row" key={question.id}><input type="checkbox" checked={selectedQuestionIds.includes(question.id)} onChange={()=>toggleQuestion(question.id)}/><span><strong>{question.stem}</strong><small>{topics.find(topic=>topic.id===question.topic_id)?.title} · {question.difficulty}</small></span></label>)}</div></>}
@@ -191,6 +232,7 @@ export default function AssessmentManager({ client, courseId, topics, userId }: 
     <form className="course-create-form test-builder-form" onSubmit={createTest}>
       <h3>Build and publish a test</h3>
       <label>Test title<input value={testTitle} onChange={e=>setTestTitle(e.target.value)} required maxLength={180} placeholder="SSC CGL Mock Test 03"/></label>
+      <label>Section name<input value={sectionTitle} onChange={e=>setSectionTitle(e.target.value)} required maxLength={120} placeholder="General / Quantitative Aptitude"/></label>
       <div className="question-authoring-options meta-options">
         <label>Test type<select value={testType} onChange={e=>setTestType(e.target.value)}><option value="full">Full mock</option><option value="sectional">Sectional</option><option value="topic">Topic practice</option><option value="previous_year">Previous year</option></select></label>
         <label>Duration (minutes)<input type="number" min="1" max="600" value={duration} onChange={e=>setDuration(e.target.value)} required/></label>
@@ -202,5 +244,14 @@ export default function AssessmentManager({ client, courseId, topics, userId }: 
     </form>
 
     <div className="question-bank-panel"><h3>Course tests</h3>{tests.length===0?<p className="muted-copy">No tests created yet.</p>:<div className="test-list">{tests.map(test=><article className="test-card" key={test.id}><div className="course-card-top"><span className="course-family">{test.type.replace('_',' ')}</span><span className={'course-status status-'+test.status}>{test.status}</span></div><h3>{test.title}</h3><p>{test.duration_minutes} minutes · {test.max_attempts} attempts</p><button className="secondary-button" type="button" onClick={()=>void changeTestStatus(test)} disabled={busy}>{test.status==='published'?'Unpublish test':'Publish test'}</button></article>)}</div>}</div>
+
+    <div className="question-bank-panel">
+      <div className="workspace-heading"><div><h3>Student results</h3><p className="muted-copy">Latest 100 submitted attempts across this course.</p></div><strong>{results.length} results</strong></div>
+      {results.length===0 ? <p className="muted-copy">No submitted attempts yet. Results will appear here after students complete a test.</p> :
+        <div className="admin-activity-list">{results.map(result=><article className="admin-activity-row" key={result.id}>
+          <div><strong>{result.tests.title}</strong><span>Student {result.user_id.slice(0,8)} · {(result.score_centi/100).toFixed(2)} marks · {result.correct} correct · {result.wrong} wrong · {result.skipped} skipped</span></div>
+          <time>{result.submitted_at ? new Date(result.submitted_at).toLocaleString() : '—'}</time>
+        </article>)}</div>}
+    </div>
   </section>
 }

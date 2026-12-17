@@ -51,13 +51,21 @@ These credentials are for local development only. Change or replace them before 
 
 The seed includes an SSC CGL course, eight topics, 200 practice questions, two published tests, a YouTube lesson, live-session examples in each status, a private PDF note and a course announcement.
 
+## New LMS completion migration
+
+The package includes `supabase/migrations/20261217000100_lms_completion.sql`. Apply it to an existing Supabase project before deploying this frontend. It adds Google Meet/recording fields, a transactional CSV question-import RPC, and fixes a role-demotion authorization gap so a demoted teacher loses course write access. For a hosted project, apply migrations through your established Supabase CLI/CI workflow; do not place database or service-role credentials in frontend environment variables.
+
+## CSV question format
+
+Use the **Download CSV template** link in the teacher question bank. Required columns are `topic,question,option_a,option_b,option_c,option_d,correct`; optional columns are `difficulty,marks,negative,explanation`. Topic must match a topic title in the selected course; if topic names repeat, use the topic UUID. Imports are limited to 500 rows and committed atomically: if any row is invalid, the whole batch is rejected.
+
 ## Verification
 
 - `npm run typecheck` — TypeScript project check
 - `npm run lint` — ESLint
 - `npm test` — unit tests
 - `npm run build` — production build
-- `npm run test:integration` — local Supabase RLS, enrollment, autosave, grading, review, ranking and role checks (requires local seed data and local Supabase environment variables)
+- `npm run test:integration` — local Supabase RLS, enrollment, autosave, grading, review, ranking, transactional CSV import and role-demotion checks (requires local seed data and local Supabase environment variables)
 
 GitHub Actions runs frontend checks, dependency audit (fails on high/critical advisories), clean Supabase migrations and seeded backend integration checks.
 
@@ -76,4 +84,4 @@ See [docs/architecture.md](docs/architecture.md), [docs/free-tier-limits.md](doc
 5. Test engine, grading and results
 6. Admin analytics, security hardening and deployment
 
-A feature is not considered complete until its relevant automated tests pass. The current implementation covers the foundation, authentication, role-aware course catalog, student course content, teacher content authoring, manual question creation, test building, the student test-taking flow and admin metrics/audit activity. CSV/XLSX import, richer question editing, browser end-to-end testing, concurrent load testing and production deployment remain in progress.
+A feature is not considered complete until its relevant automated tests pass. The current implementation covers the foundation, authentication, role-aware course catalog, student course content, teacher content authoring, YouTube/Google Meet live classes and recordings, manual and CSV question creation, test building, the student test-taking flow, teacher course results and admin metrics/audit activity. XLSX import, richer question editing, browser end-to-end testing, concurrent load testing and production deployment remain in progress.
