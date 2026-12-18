@@ -28,11 +28,11 @@ jobs:
       - run: npm test
       - run: npm run build
       - name: Install Playwright browser
-        run: npx playwright install chromium
+        run: npx playwright install --with-deps chromium
       - name: Run browser end-to-end tests
         run: npm run test:e2e
   database:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
