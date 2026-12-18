@@ -299,17 +299,24 @@ async function main() {
   if (studentSeeError) throw studentSeeError
   assert(studentCannotSee.length === 0, 'student cannot see teacher draft course')
 
-  const { data: adminDraft, error: adminDraftError } =
-    await admin.client.from('courses').insert({
+  const { error: adminDraftInsertError } = await admin.client
+    .from('courses')
+    .insert({
       title: 'Admin-owned draft',
       slug: 'admin-owned-draft',
       exam_family: 'SSC',
       description: 'RLS integration fixture',
       status: 'draft',
       created_by: admin.user.id
-    }).select('id').single()
+    })
 
-  if (adminDraftError) throw adminDraftError
+  if (adminDraftInsertError) throw adminDraftInsertError
+
+  const { data: adminDraft, error: adminDraftReadError } =
+    await admin.client.from('courses').select('id')
+      .eq('slug', 'admin-owned-draft').single()
+
+  if (adminDraftReadError) throw adminDraftReadError
 
   const { data: teacherCannotSee, error: teacherCannotSeeError } =
     await teacher.client.from('courses').select('id').eq('id', adminDraft.id)
