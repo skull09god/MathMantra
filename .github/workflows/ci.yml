@@ -41,7 +41,7 @@ jobs:
       - run: npm install
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 2.67.1
       - name: Start local Supabase without printing local keys
         run: supabase start > /tmp/supabase-start.log 2>&1 || { cat /tmp/supabase-start.log; exit 1; }
       - run: supabase db reset
