@@ -128,10 +128,15 @@ async function main() {
   if (secondSubmitError) throw secondSubmitError
   console.log('teacher profile:', await teacher.client.from('profiles').select('id,role').single())
   console.log('teacher uid:', teacher.user.id)
-  const { data: teacherDraft, error: createDraftError } = await teacher.client.from('courses').insert({
-    title: 'Teacher-owned draft', slug: 'teacher-owned-draft', exam_family: 'SSC',
-    description: 'RLS integration fixture', status: 'draft', created_by: teacher.user.id,
-  }).select('id').single()
+  const { error: createDraftError } =
+  await teacher.client.from('courses').insert({
+    title: 'Teacher-owned draft',
+    slug: 'teacher-owned-draft',
+    exam_family: 'SSC',
+    description: 'RLS integration fixture',
+    status: 'draft',
+    created_by: teacher.user.id,
+  })
   if (createDraftError) { console.error('TEACHER COURSE INSERT FAILED', createDraftError); throw createDraftError }
   const { data: teacherCanSee, error: teacherSeeError } = await teacher.client.from('courses').select('id').eq('id', teacherDraft.id)
   if (teacherSeeError) throw teacherSeeError
