@@ -126,12 +126,13 @@ async function main() {
   assert(concurrentStarts[0].data.attempt_id === concurrentStarts[1].data.attempt_id, 'concurrent starts create only one active attempt')
   const { error: secondSubmitError } = await student.client.rpc('submit_test', { p_attempt_id: concurrentStarts[0].data.attempt_id })
   if (secondSubmitError) throw secondSubmitError
-
+  console.log('teacher profile:', await teacher.client.from('profiles').select('id,role').single())
+  console.log('teacher uid:', teacher.user.id)
   const { data: teacherDraft, error: createDraftError } = await teacher.client.from('courses').insert({
     title: 'Teacher-owned draft', slug: 'teacher-owned-draft', exam_family: 'SSC',
     description: 'RLS integration fixture', status: 'draft', created_by: teacher.user.id,
   }).select('id').single()
-  if (createDraftError) throw createDraftError
+  if (createDraftError) { console.error('TEACHER COURSE INSERT FAILED', createDraftError); throw createDraftError }
   const { data: teacherCanSee, error: teacherSeeError } = await teacher.client.from('courses').select('id').eq('id', teacherDraft.id)
   if (teacherSeeError) throw teacherSeeError
   assert(teacherCanSee.length === 1, 'teacher can manage own draft course')
