@@ -1,4 +1,3 @@
-
 import { createClient } from '@supabase/supabase-js'
 
 const url = process.env.SUPABASE_URL || process.env.API_URL
@@ -300,34 +299,15 @@ async function main() {
   if (studentSeeError) throw studentSeeError
   assert(studentCannotSee.length === 0, 'student cannot see teacher draft course')
 
-  const { error: adminDraftInsertError } = await admin.client
-  .from('courses')
-  .insert({
-    title: 'Admin-owned draft',
-    slug: 'admin-owned-draft',
-    exam_family: 'SSC',
-    description: 'RLS integration fixture',
-    status: 'draft',
-    created_by: admin.user.id,
-  })
-
-if (adminDraftInsertError) {
-  console.error('ADMIN INSERT FAILED:', adminDraftInsertError)
-  throw adminDraftInsertError
-}
-
-console.log('PASS: admin can insert own draft without RETURNING')
-
-const { data: adminDraft, error: adminDraftReadError } =
-  await admin.client.from('courses')
-    .select('id')
-    .eq('slug', 'admin-owned-draft')
-    .single()
-
-if (adminDraftReadError) {
-  console.error('ADMIN SELECT FAILED:', adminDraftReadError)
-  throw adminDraftReadError
-}
+  const { data: adminDraft, error: adminDraftError } =
+    await admin.client.from('courses').insert({
+      title: 'Admin-owned draft',
+      slug: 'admin-owned-draft',
+      exam_family: 'SSC',
+      description: 'RLS integration fixture',
+      status: 'draft',
+      created_by: admin.user.id
+    }).select('id').single()
 
   if (adminDraftError) throw adminDraftError
 
