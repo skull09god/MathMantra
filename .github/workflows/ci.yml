@@ -45,6 +45,12 @@ jobs:
       - name: Start local Supabase without printing local keys
         run: supabase start > /tmp/supabase-start.log 2>&1 || { cat /tmp/supabase-start.log; exit 1; }
       - run: supabase db reset
+      - name: Debug courses policy
+        shell: bash
+        run: |
+          eval "$(supabase status -o env)"
+          psql "$DB_URL" -c "select cmd, with_check from pg_policies where schemaname='public' and tablename='courses' and cmd in ('INSERT','SELECT');"
+          psql "$DB_URL" -c "select pg_get_functiondef('public.current_app_role'::regproc);"
       - name: Seed demo data and run database integration checks
         shell: bash
         run: |
