@@ -39,7 +39,7 @@ jobs:
         with:
           node-version: 22
       - run: npm install
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@v3
         with:
           version: 2.67.1
       - name: Start local Supabase without printing local keys
