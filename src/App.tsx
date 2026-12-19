@@ -10,13 +10,21 @@ import AdminDashboard from './features/admin/AdminDashboard'
 
 type Profile = { id: string; full_name: string; role: 'student' | 'teacher' | 'admin'; is_active: boolean }
 type AuthMode = 'login' | 'signup' | 'reset' | 'new-password'
+
 const modules = [
-  { icon: BookOpen, title: 'Courses & lessons', detail: 'Published courses, subjects, topics, videos and private notes.', state: 'Available' },
-  { icon: CalendarDays, title: 'Live classes', detail: 'Scheduled classes, live YouTube streams and recordings.', state: 'Available' },
-  { icon: BrainCircuit, title: 'Question bank & tests', detail: 'Teacher question authoring, mock-test building and secure grading.', state: 'Available' },
-  { icon: ChartNoAxesCombined, title: 'Results & insights', detail: 'Scores, negative marking, answer review, ranking and teacher course results.', state: 'Available · detailed topic trends planned' },
-  { icon: ShieldCheck, title: 'Role-based workspace', detail: 'Separate student, teacher and administrator permissions.', state: 'Available' },
+  { icon: BookOpen, title: 'Courses & lessons', detail: 'Published courses, subjects, topics, videos and notes.', state: 'Available', anchor: '#courses' },
+  { icon: CalendarDays, title: 'Live classes', detail: 'Scheduled classes, streams and recordings.', state: 'Available', anchor: '#live' },
+  { icon: BrainCircuit, title: 'Question bank & tests', detail: 'Question authoring, mock tests and grading.', state: 'Available', anchor: '#tests' },
+  { icon: ChartNoAxesCombined, title: 'Results & insights', detail: 'Scores, answer review, ranking and insights.', state: 'Available', anchor: '#results' },
+  { icon: ShieldCheck, title: 'Role-based workspace', detail: 'Separate student, teacher and admin permissions.', state: 'Available', anchor: '#profile' },
 ]
+
+function greeting(): string {
+  const h = new Date().getHours()
+  if (h < 12) return 'Good morning'
+  if (h < 17) return 'Good afternoon'
+  return 'Good evening'
+}
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null)
@@ -121,31 +129,43 @@ export default function App() {
         pageTitle={pageTitle}
         onSignOut={() => { void signOut() }}
       >
-        <section className="hero" id="dashboard">
-          <div className="eyebrow">{profile.role.toUpperCase()} WORKSPACE</div>
-          <h1>Welcome back,<br/><span>{profile.full_name || 'learner'}.</span></h1>
-          <p className="hero-copy">Your account is connected. Explore published courses, manage your teaching content, or administer platform access below.</p>
-          <div className="status-line"><span className="status-dot"/>Signed in as {session.user.email}</div>
-        </section>
-        {error && <p className="form-error" role="alert">{error}</p>}
-        <section className="module-section">
-          <div className="section-heading">
-            <div>
-              <div className="eyebrow">WORKSPACE MODULES</div>
-              <h2>Your learning journey, in one place</h2>
+        <div id="dashboard" />
+        <section className="dashboard-header" aria-label="Welcome">
+          <div>
+            <div className="dashboard-header__eyebrow">
+              <span>{profile.role} workspace</span>
             </div>
+            <h1 className="dashboard-header__title">
+              {greeting()}, {displayName} 👋
+            </h1>
+            <p className="dashboard-header__subtitle">
+              {profile.role === 'student'
+                ? 'Continue your preparation, check upcoming tests and track your progress.'
+                : profile.role === 'teacher'
+                  ? 'Manage courses, live classes, question bank and assessments.'
+                  : 'Monitor platform activity, users, academics and settings.'}
+            </p>
           </div>
-          <div className="module-grid">
-            {modules.map(({icon: Icon, title, detail, state}) => (
-              <article className="module-card" key={title}>
-                <span className="module-icon"><Icon size={21}/></span>
-                <h3>{title}</h3>
-                <p>{detail}</p>
-                <span className="module-state">{state}</span>
-              </article>
-            ))}
+          <div className="dashboard-header__meta">
+            <span className="ui-badge ui-badge--primary">{profile.role}</span>
+            <span>Signed in as {session.user.email}</span>
           </div>
         </section>
+
+        {error && <p className="form-error" role="alert">{error}</p>}
+
+        <section className="dashboard-modules" aria-label="Quick links">
+          {modules.map(({ icon: Icon, title, detail, state, anchor }) => (
+            <a className="dashboard-module-card" href={anchor} key={title}>
+              <span className="dashboard-module-card__icon"><Icon size={17} /></span>
+              <span className="dashboard-module-card__body">
+                <span className="dashboard-module-card__title">{title}</span>
+                <span className="dashboard-module-card__detail">{detail} · {state}</span>
+              </span>
+            </a>
+          ))}
+        </section>
+
         <div id="courses">
           <CourseWorkspace
             key={session.user.id + ':' + profile.role}
@@ -155,14 +175,18 @@ export default function App() {
             onEnrollmentChanged={() => setWorkspaceRefreshKey(value => value + 1)}
           />
         </div>
+
         {profile.role === 'student' && (
           <div id="tests">
-            <TestWorkspace client={supabase} refreshKey={workspaceRefreshKey}/>
+            <div id="results" />
+            <TestWorkspace client={supabase} refreshKey={workspaceRefreshKey} />
           </div>
         )}
+
         {profile.role === 'admin' && (
           <div id="users">
-            <AdminDashboard client={supabase}/>
+            <AdminDashboard client={supabase} />
+            <div id="settings" />
           </div>
         )}
       </AppShell>
